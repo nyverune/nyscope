@@ -176,6 +176,8 @@ pub struct ScanRequest {
     pub limit: Option<usize>,
     /// Optional Git diff/changed filter (`Some("")` = working tree + staged; `Some("main")` = vs ref).
     pub changed_ref: Option<String>,
+    /// Scan only files staged in the Git index (`git diff --cached`), ideal for `pre-commit` hooks.
+    pub staged_only: bool,
 }
 
 /// Complete output of [`crate::scanner::AnalyzerService::scan`].

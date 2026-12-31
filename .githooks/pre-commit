@@ -8,3 +8,8 @@ cargo fmt -- --check
 
 echo "[git-hook: pre-commit] Running static analysis (cargo clippy)..."
 cargo clippy --all-targets -- -D warnings
+
+if command -v nyscope >/dev/null 2>&1; then
+  echo "[git-hook: pre-commit] Checking staged file sizes (nyscope check --staged --strict)..."
+  nyscope check --staged --strict --format table
+fi

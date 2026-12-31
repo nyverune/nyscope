@@ -2,6 +2,12 @@
 
 All notable changes to **NyScope** will be documented in this file.
 
+## [0.1.2] - 2026-12-31
+
+### Added
+- `--staged` flag on `nyscope check` and `nyscope scan` to inspect only Git-staged files (`git diff --cached`), ideal for fast `pre-commit` Git hooks and Husky.
+- Integrated `nyscope check --staged --strict` into `.githooks/pre-commit` and documented Git hook setup in `README.md`.
+
 ## [0.1.1] - 2026-12-31
 
 ### Added

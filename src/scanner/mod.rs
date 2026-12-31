@@ -17,7 +17,7 @@ use crate::scanner::eval::{
     build_directory_hotspots, build_glob_set, build_language_summaries, compile_overrides,
     evaluate_thresholds, resolve_thresholds,
 };
-use crate::scanner::git::collect_git_changed_files;
+use crate::scanner::git::{collect_git_changed_files, collect_git_staged_files};
 use ignore::WalkBuilder;
 use nyrui::prelude::AppError;
 use std::collections::HashSet;
@@ -64,9 +64,13 @@ impl AnalyzerService {
 
         let compiled_overrides = compile_overrides(&req.config.overrides)?;
 
-        let changed_filter: Option<HashSet<PathBuf>> = match req.changed_ref.as_deref() {
-            Some(git_ref) => Some(collect_git_changed_files(&canonical_root, git_ref)?),
-            None => None,
+        let changed_filter: Option<HashSet<PathBuf>> = if req.staged_only {
+            Some(collect_git_staged_files(&canonical_root)?)
+        } else {
+            match req.changed_ref.as_deref() {
+                Some(git_ref) => Some(collect_git_changed_files(&canonical_root, git_ref)?),
+                None => None,
+            }
         };
 
         let ext_filters: Vec<String> = req

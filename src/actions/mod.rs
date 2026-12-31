@@ -75,6 +75,7 @@ pub(crate) struct ScanOverrides {
     pub limit: Option<usize>,
     pub changed: bool,
     pub changed_ref: Option<String>,
+    pub staged: bool,
 }
 
 pub(crate) fn resolve_target_root(path: Option<&str>) -> Result<PathBuf, AppError> {
@@ -187,6 +188,7 @@ pub(crate) fn build_scan_request(
         only_exceeded: ov.only_exceeded || cfg.output.only_exceeded,
         limit: ov.limit,
         changed_ref,
+        staged_only: ov.staged,
         config: cfg,
     })
 }

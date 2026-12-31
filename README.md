@@ -36,6 +36,7 @@ nyscope top 10
 # CI threshold gate (exit 0 clean, exit 1 on critical violations)
 nyscope check
 nyscope check --strict --format json
+nyscope check --staged --strict       # ideal for pre-commit Git hooks
 nyscope check --changed --ai
 
 # Directory hotspots & language breakdown
@@ -98,6 +99,18 @@ Global defaults can be placed in `~/.config/nyscope/config.toml` (including `[ap
 | `Ctrl+S` | Save `.nyscope.toml` & rescan in Config view |
 | `Ctrl+P` / `Ctrl+T` | Command Palette / toggle & save Nyverune/Light theme |
 | `?` / `q` / `Ctrl+Q` | Help modal / Quit confirmation / Force quit |
+
+---
+
+## Git Hooks (`pre-commit` / Husky)
+
+Drop `nyscope check --staged` into `.githooks/pre-commit` or `.husky/pre-commit` so only staged files are checked before every commit (exits `0` when clean, `1` when thresholds are exceeded):
+
+```sh
+#!/usr/bin/env sh
+set -eu
+nyscope check --staged --strict
+```
 
 ---
 

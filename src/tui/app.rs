@@ -124,6 +124,7 @@ impl NyScopeApp {
             only_exceeded: false,
             limit: None,
             changed_ref: None,
+            staged_only: false,
         };
         let res = if let Some(svc) = ctx
             .app_context()

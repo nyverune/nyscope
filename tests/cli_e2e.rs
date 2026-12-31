@@ -251,4 +251,38 @@ async fn cli_git_changed_scoping_only_scans_modified_files() {
     let json: serde_json::Value = serde_json::from_str(&stdout).expect("valid json");
     assert_eq!(json["passed"], true);
     assert_eq!(json["summary"]["files_scanned"], 1);
+
+    // Stage only src/small.rs while modifying src/giant.rs unstaged -> `--staged` passes!
+    ws.write_file("src/giant.rs", &generate_rust_file(640, 25, 15));
+    let stage_small = Command::new("git")
+        .arg("-C")
+        .arg(&ws.root)
+        .args(["add", "src/small.rs"])
+        .status()
+        .expect("git add small");
+    assert!(stage_small.success());
+
+    let (staged_ok, staged_out, _) = run_cli(
+        &ws,
+        &[
+            "nyscope", "check", &root_str, "--staged", "--format", "json",
+        ],
+        false,
+    )
+    .await;
+    assert_eq!(staged_ok, ExitCode::SUCCESS);
+    let staged_json: serde_json::Value = serde_json::from_str(&staged_out).expect("staged json");
+    assert_eq!(staged_json["summary"]["files_scanned"], 1);
+
+    // Staging giant.rs causes `--staged` check to fail with exit code 1
+    let stage_giant = Command::new("git")
+        .arg("-C")
+        .arg(&ws.root)
+        .args(["add", "src/giant.rs"])
+        .status()
+        .expect("git add giant");
+    assert!(stage_giant.success());
+    let (staged_fail, _, _) =
+        run_cli(&ws, &["nyscope", "check", &root_str, "--staged"], false).await;
+    assert_eq!(staged_fail, ExitCode::from(1));
 }

@@ -69,6 +69,9 @@ pub async fn scan_project(
     /// Scan only files changed relative to a Git ref (e.g. origin/main).
     #[arg(long, value_name = "REF")]
     changed_ref: Option<String>,
+    /// Scan only files currently staged in Git (`git diff --cached`), ideal for pre-commit hooks.
+    #[arg(long)]
+    staged: bool,
     /// Emit ultra-compact, token-efficient AI agent digest.
     #[arg(long)]
     ai: bool,
@@ -96,6 +99,7 @@ pub async fn scan_project(
             limit,
             changed,
             changed_ref,
+            staged,
         },
     )?;
     let data = run_analyzer(ctx, &req)?;
@@ -149,6 +153,9 @@ pub async fn check_project(
     /// Check only files changed relative to a Git ref.
     #[arg(long, value_name = "REF")]
     changed_ref: Option<String>,
+    /// Check only files currently staged in Git (`git diff --cached`), ideal for pre-commit hooks.
+    #[arg(long)]
+    staged: bool,
     /// Emit ultra-compact, token-efficient AI agent digest.
     #[arg(long)]
     ai: bool,
@@ -176,6 +183,7 @@ pub async fn check_project(
             limit: None,
             changed,
             changed_ref,
+            staged,
         },
     )?;
     let data = run_analyzer(ctx, &req)?;

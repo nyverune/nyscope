@@ -138,6 +138,7 @@ pub async fn inspect_file(
         only_exceeded: false,
         limit: Some(1),
         changed_ref: None,
+        staged_only: false,
     };
     let scan = run_analyzer(ctx, &req)?;
     let finding = scan.files.into_iter().next().unwrap_or_else(|| {
