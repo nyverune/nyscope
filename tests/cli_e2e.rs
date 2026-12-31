@@ -122,6 +122,10 @@ async fn cli_top_tree_stats_inspect_init_config_and_piped_fallback() {
     let (force_code, _, _) = run_cli(&ws, &["nyscope", "init", &root_str, "--force"], false).await;
     assert_eq!(force_code, ExitCode::SUCCESS);
 
+    let (glob_code, _, glob_err) = run_cli(&ws, &["nyscope", "init", "--global"], false).await;
+    assert_eq!(glob_code, ExitCode::SUCCESS, "stderr: {glob_err}");
+    assert!(ws.global_cfg.join("config.toml").is_file());
+
     let (cfg_code, cfg_out, _) = run_cli(
         &ws,
         &[
@@ -138,7 +142,7 @@ async fn cli_top_tree_stats_inspect_init_config_and_piped_fallback() {
     assert_eq!(cfg_code, ExitCode::SUCCESS);
     let cfg_json: serde_json::Value = serde_json::from_str(&cfg_out).expect("config json");
     assert_eq!(cfg_json["valid"], true);
-    assert_eq!(cfg_json["layers"].as_array().expect("layers").len(), 1);
+    assert_eq!(cfg_json["layers"].as_array().expect("layers").len(), 2);
 
     let (top_code, top_out, _) = run_cli(
         &ws,

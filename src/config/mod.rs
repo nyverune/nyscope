@@ -16,7 +16,9 @@ pub mod validate;
 
 pub use size::{format_bytes, format_bytes_compact, parse_byte_size};
 pub use store::{ConfigStore, ENV_CONFIG_PATH, load_layered_config};
-pub use template::{render_project_config_toml, render_starter_project_toml};
+pub use template::{
+    render_project_config_toml, render_starter_global_toml, render_starter_project_toml,
+};
 pub use theme::{AppearanceConfig, ThemePalette};
 pub use types::{
     DEFAULT_EXCLUDES, DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, DEFAULT_WARN_BYTES, DEFAULT_WARN_LINES,

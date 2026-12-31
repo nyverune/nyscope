@@ -7,6 +7,7 @@ use crate::scanner::{
 };
 use crate::tui::config_form::ConfigEditorFields;
 use crate::tui::filter::matches_live_filter;
+use crate::tui::first_run::FirstRunChoice;
 use crate::tui::state::{NyScopeRoute, SharedTuiStatus, ThemeMode};
 use nyrui::prelude::*;
 use std::path::{Path, PathBuf};
@@ -73,6 +74,8 @@ pub enum NyScopeMsg {
     OpenPalette,
     /// Execute a command selected in the [`CommandPalette`].
     ExecutePaletteCommand(SharedStr),
+    /// Apply user choice from the first-run setup modal.
+    FirstRunAction(FirstRunChoice),
     /// Open `?` Help modal.
     OpenHelp,
     /// Close Help modal.
@@ -106,6 +109,7 @@ pub struct NyScopeApp {
     pub(crate) config_error: Option<String>,
     pub(crate) status_message: String,
     pub(crate) palette_overlay: Option<OverlayId>,
+    pub(crate) first_run_overlay: Option<OverlayId>,
     pub(crate) help_overlay: Option<OverlayId>,
     pub(crate) quit_overlay: Option<OverlayId>,
 }

@@ -4,6 +4,8 @@ use crate::config::ConfigStore;
 use crate::report::format_ai_scan_digest;
 use crate::scanner::ScanData;
 use crate::tui::app::{NyScopeApp, NyScopeMsg};
+use crate::tui::config_form::ConfigEditorFields;
+use crate::tui::first_run::{FirstRunChoice, FirstRunModal, FirstRunModalProps};
 use crate::tui::modals::{HelpModal, HelpModalProps, QuitConfirmModal, QuitConfirmModalProps};
 use crate::tui::state::NyScopeRoute;
 use nyrui::prelude::*;
@@ -93,6 +95,107 @@ impl NyScopeApp {
             .alignment(Alignment::CENTER);
         let id = ctx.overlays().open_modal(cfg, modal);
         self.quit_overlay = Some(id);
+    }
+
+    pub(crate) fn open_first_run_modal(&mut self, ctx: &mut ComponentContext<Self>) {
+        if let Some(prev) = self.first_run_overlay.take() {
+            ctx.overlays().close(prev);
+        }
+        let global_path = ctx
+            .app_context()
+            .and_then(|a| a.service::<ConfigStore>().cloned())
+            .map_or_else(
+                || ConfigLoader::new("nyscope").default_global_path(),
+                |s| s.global_config_path(),
+            );
+        let project_path = self.project_config_target();
+        let on_select = ctx.callback(NyScopeMsg::FirstRunAction);
+        let modal = UiNode::Component(ComponentDescriptor::of::<FirstRunModal>(
+            FirstRunModalProps {
+                project_path: SharedStr::from(project_path.display().to_string()),
+                global_path: SharedStr::from(global_path.display().to_string()),
+                on_select,
+            },
+            NodeKey::Explicit(Key::from("nyscope-first-run-modal")),
+        ));
+        let cfg = ModalConfig::new()
+            .trap_focus(true)
+            .auto_focus(true)
+            .close_on_escape(true)
+            .backdrop(true)
+            .clear_background(true)
+            .width(Constraint::Length(74))
+            .height(Constraint::Length(14))
+            .alignment(Alignment::CENTER);
+        let id = ctx.overlays().open_modal(cfg, modal);
+        self.first_run_overlay = Some(id);
+    }
+
+    pub(crate) fn handle_first_run_choice(
+        &mut self,
+        choice: FirstRunChoice,
+        ctx: &mut ComponentContext<Self>,
+    ) {
+        if let Some(oid) = self.first_run_overlay.take() {
+            ctx.overlays().close(oid);
+        }
+        let store = ctx
+            .app_context()
+            .and_then(|a| a.service::<ConfigStore>().cloned())
+            .unwrap_or_else(|| ConfigStore::new(self.loaded_config.clone()));
+
+        match choice {
+            FirstRunChoice::Project => {
+                match store.init_project_config(&self.root_dir, &self.loaded_config.value, false) {
+                    Ok((path, _)) => {
+                        self.reload_config_and_scan(&store, ctx);
+                        self.status_message = format!("Created {}", path.display());
+                    }
+                    Err(err) => self.status_message = format!("Init failed: {err}"),
+                }
+            }
+            FirstRunChoice::Global => {
+                match store.init_global_config(&self.loaded_config.value, false) {
+                    Ok((path, _)) => {
+                        self.reload_config_and_scan(&store, ctx);
+                        self.status_message = format!("Created {}", path.display());
+                    }
+                    Err(err) => self.status_message = format!("Init failed: {err}"),
+                }
+            }
+            FirstRunChoice::Both => {
+                let g = store.init_global_config(&self.loaded_config.value, false);
+                let p = store.init_project_config(&self.root_dir, &self.loaded_config.value, false);
+                match (g, p) {
+                    (Ok(_), Ok(_)) => {
+                        self.reload_config_and_scan(&store, ctx);
+                        self.status_message =
+                            String::from("Created global config.toml & project .nyscope.toml");
+                    }
+                    (Err(err), _) | (_, Err(err)) => {
+                        self.status_message = format!("Init failed: {err}");
+                    }
+                }
+            }
+            FirstRunChoice::Customize => {
+                let _ = self.router.replace(NyScopeRoute::Config);
+                self.status.set_route(NyScopeRoute::Config);
+                self.status_message =
+                    String::from("Edit thresholds and press Ctrl+S to save .nyscope.toml");
+            }
+            FirstRunChoice::Skip => {
+                self.status_message = String::from("Using defaults (press 4 to configure anytime)");
+            }
+        }
+    }
+
+    fn reload_config_and_scan(&mut self, store: &ConfigStore, ctx: &ComponentContext<Self>) {
+        if let Ok(reloaded) = store.load_for(Some(&self.root_dir), None) {
+            self.config_fields = ConfigEditorFields::from_config(&reloaded.value);
+            self.loaded_config = reloaded;
+        }
+        self.cached_deep_path = None;
+        self.run_scan(ctx);
     }
 
     pub(crate) fn save_config_action(&mut self, ctx: &ComponentContext<Self>) {

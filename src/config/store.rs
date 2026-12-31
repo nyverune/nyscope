@@ -1,6 +1,8 @@
 //! Layered TOML loading and persistence store powered by [`nyrui::prelude::ConfigLoader`].
 
-use crate::config::template::render_project_config_toml;
+use crate::config::template::{
+    render_project_config_toml, render_starter_global_toml, render_starter_project_toml,
+};
 use crate::config::types::NyScopeConfig;
 use nyrui::prelude::{
     AppError, ConfigError, ConfigLoader, LoadedConfig, ValidationErrors, merge_toml_values,
@@ -189,5 +191,62 @@ impl ConfigStore {
             guard.project_path = Some(target_path.to_path_buf());
         }
         Ok(())
+    }
+
+    /// Creates a starter global `config.toml` at [`Self::global_config_path`].
+    pub fn init_global_config(
+        &self,
+        cfg: &NyScopeConfig,
+        force: bool,
+    ) -> Result<(PathBuf, bool), AppError> {
+        let target = self.global_config_path();
+        let existed = target.exists();
+        if existed && !force {
+            return Err(AppError::conflict(format!(
+                "`{}` already exists (pass --force to overwrite)",
+                target.display()
+            )));
+        }
+        if let Some(parent) = target.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent).map_err(|err| {
+                AppError::external(format!(
+                    "failed to create directory `{}`: {err}",
+                    parent.display()
+                ))
+            })?;
+        }
+        fs::write(&target, render_starter_global_toml(cfg)).map_err(|err| {
+            AppError::external(format!("failed to write `{}`: {err}", target.display()))
+        })?;
+        if let Ok(mut guard) = self.inner.write() {
+            guard.global_path = Some(target.clone());
+        }
+        Ok((target, existed))
+    }
+
+    /// Creates a starter project `.nyscope.toml` inside `project_root`.
+    pub fn init_project_config(
+        &self,
+        project_root: &Path,
+        cfg: &NyScopeConfig,
+        force: bool,
+    ) -> Result<(PathBuf, bool), AppError> {
+        let target = project_root.join(".nyscope.toml");
+        let existed = target.exists();
+        if existed && !force {
+            return Err(AppError::conflict(format!(
+                "`{}` already exists (pass --force to overwrite)",
+                target.display()
+            )));
+        }
+        fs::write(&target, render_starter_project_toml(project_root, cfg)).map_err(|err| {
+            AppError::external(format!("failed to write `{}`: {err}", target.display()))
+        })?;
+        if let Ok(mut guard) = self.inner.write() {
+            guard.project_path = Some(target.clone());
+        }
+        Ok((target, existed))
     }
 }

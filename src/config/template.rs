@@ -83,6 +83,49 @@ pub fn render_starter_project_toml(project_root: &Path, cfg: &NyScopeConfig) -> 
     out
 }
 
+/// Generates a clean global `~/.config/nyscope/config.toml` starter template.
+#[must_use]
+pub fn render_starter_global_toml(cfg: &NyScopeConfig) -> String {
+    let mut out = String::new();
+    out.push_str("# NyScope global user configuration (~/.config/nyscope/config.toml)\n");
+    out.push_str(
+        "# Applied to all projects; per-project `.nyscope.toml` files override these values.\n\n",
+    );
+
+    out.push_str("[appearance]\n");
+    out.push_str(&format!("theme = \"{}\"\n\n", cfg.appearance.theme));
+
+    out.push_str("[thresholds]\n");
+    out.push_str(&format!("warn_lines = {}\n", cfg.thresholds.warn_lines));
+    out.push_str(&format!("max_lines = {}\n", cfg.thresholds.max_lines));
+    out.push_str(&format!(
+        "warn_bytes = \"{}\"\n",
+        format_bytes_compact(cfg.thresholds.warn_bytes)
+    ));
+    out.push_str(&format!(
+        "max_bytes = \"{}\"\n\n",
+        format_bytes_compact(cfg.thresholds.max_bytes)
+    ));
+
+    out.push_str("[filters]\n");
+    out.push_str(&format!(
+        "respect_gitignore = {}\n",
+        cfg.filters.respect_gitignore
+    ));
+    out.push_str("use_default_excludes = true\n");
+    out.push_str("skip_binary = true\n");
+    out.push_str("skip_hidden = true\n\n");
+
+    out.push_str("[output]\n");
+    out.push_str(&format!(
+        "sort = \"{}\"\n",
+        cfg.output.sort.label().to_ascii_lowercase()
+    ));
+    out.push_str(&format!("ascending = {}\n", cfg.output.ascending));
+    out.push_str(&format!("only_exceeded = {}\n", cfg.output.only_exceeded));
+    out
+}
+
 /// Renders a concise `.nyscope.toml` preserving active thresholds, filters, output, and overrides.
 #[must_use]
 pub fn render_project_config_toml(cfg: &NyScopeConfig) -> String {

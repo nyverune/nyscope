@@ -15,6 +15,7 @@ pub mod component;
 pub mod config_form;
 pub mod driver;
 pub mod filter;
+pub mod first_run;
 pub mod modals;
 pub mod overlays;
 pub mod runner;
@@ -23,4 +24,5 @@ pub mod views;
 
 pub use app::{NyScopeApp, NyScopeAppProps, NyScopeMsg};
 pub use driver::NyScopeTuiDriver;
+pub use first_run::FirstRunChoice;
 pub use runner::run_interactive_tui;

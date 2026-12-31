@@ -100,6 +100,9 @@ impl NyScopeTuiDriver {
     }
 
     fn focus_primary_widget(&mut self) {
+        if !self.runtime.overlays.is_empty() {
+            return;
+        }
         let _ = self.runtime.blur_focus();
         // Focusable #1 is the header `Tabs`; focusable #2 is the active view's primary widget
         // (`DataTable`, `TreeView`, or the first `TextInput` in `Config`).
@@ -132,7 +135,11 @@ impl NyScopeTuiDriver {
         if !self.runtime.overlays.is_empty() {
             let _ = self.runtime.handle_event(self.root, event);
             self.runtime.flush();
-            self.ensure_focus();
+            if self.runtime.overlays.is_empty() {
+                self.focus_primary_widget();
+            } else {
+                self.ensure_focus();
+            }
             return;
         }
 

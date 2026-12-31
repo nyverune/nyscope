@@ -45,11 +45,15 @@ impl Component for NyScopeApp {
             config_error: None,
             status_message: String::from("Ready"),
             palette_overlay: None,
+            first_run_overlay: None,
             help_overlay: None,
             quit_overlay: None,
         };
         app.status.set_route(NyScopeRoute::Files);
         app.run_scan(ctx);
+        if app.loaded_config.sources.is_empty() {
+            app.open_first_run_modal(ctx);
+        }
         app
     }
 
@@ -198,6 +202,10 @@ impl Component for NyScopeApp {
                 if let Some(next_msg) = self.resolve_palette_command(id.as_str(), ctx) {
                     return self.update(next_msg, ctx);
                 }
+                ShouldRender::Yes
+            }
+            NyScopeMsg::FirstRunAction(choice) => {
+                self.handle_first_run_choice(choice, ctx);
                 ShouldRender::Yes
             }
             NyScopeMsg::OpenHelp => {

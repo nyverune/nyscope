@@ -3,7 +3,7 @@
 use crate::actions::{
     ScanOverrides, build_scan_request, load_effective_config, resolve_target_root, run_analyzer,
 };
-use crate::config::{ConfigStore, SortBy, render_starter_project_toml};
+use crate::config::{ConfigStore, SortBy, render_starter_global_toml, render_starter_project_toml};
 use crate::lang::detect_language;
 use crate::metrics::inspect_file_deep;
 use crate::report::{
@@ -173,39 +173,68 @@ pub async fn inspect_file(
     })
 }
 
-/// Generate a starter `.nyscope.toml` in the project directory with auto-detected excludes.
+/// Generate a starter `.nyscope.toml` (or global `~/.config/nyscope/config.toml` with `--global`).
 #[action(id = "config.init", cli = "init")]
 pub async fn init_project_config(
     ctx: &AppContext,
     /// Project directory where `.nyscope.toml` will be created (defaults to current directory).
     #[arg(value_name = "DIR")]
     dir: Option<String>,
-    /// Overwrite an existing `.nyscope.toml`.
+    /// Create the global user config (`~/.config/nyscope/config.toml`) instead of a project file.
+    #[arg(long)]
+    global: bool,
+    /// Overwrite an existing configuration file.
     #[arg(long)]
     force: bool,
 ) -> Result<InitResult, AppError> {
     let root = resolve_target_root(dir.as_deref())?;
-    let target = root.join(".nyscope.toml");
-    let existed = target.exists();
-    if existed && !force {
-        return Err(AppError::conflict(format!(
-            "`{}` already exists (pass --force to overwrite)",
-            target.display()
-        )));
-    }
-
     let base_cfg = load_effective_config(ctx, &root, None)
         .map(|l| l.value)
         .unwrap_or_default();
-    let content = render_starter_project_toml(&root, &base_cfg);
-    fs::write(&target, content).map_err(|err| {
-        AppError::external(format!("failed to write `{}`: {err}", target.display()))
-    })?;
+
+    let (target, overwritten) = if global {
+        if let Some(store) = ctx.service::<ConfigStore>() {
+            store.init_global_config(&base_cfg, force)?
+        } else {
+            let path = ConfigLoader::new("nyscope").default_global_path();
+            let existed = path.exists();
+            if existed && !force {
+                return Err(AppError::conflict(format!(
+                    "`{}` already exists (pass --force to overwrite)",
+                    path.display()
+                )));
+            }
+            if let Some(parent) = path.parent()
+                && !parent.as_os_str().is_empty()
+            {
+                fs::create_dir_all(parent).map_err(|err| {
+                    AppError::external(format!("failed to create `{}`: {err}", parent.display()))
+                })?;
+            }
+            fs::write(&path, render_starter_global_toml(&base_cfg)).map_err(|err| {
+                AppError::external(format!("failed to write `{}`: {err}", path.display()))
+            })?;
+            (path, existed)
+        }
+    } else {
+        let path = root.join(".nyscope.toml");
+        let existed = path.exists();
+        if existed && !force {
+            return Err(AppError::conflict(format!(
+                "`{}` already exists (pass --force to overwrite)",
+                path.display()
+            )));
+        }
+        fs::write(&path, render_starter_project_toml(&root, &base_cfg)).map_err(|err| {
+            AppError::external(format!("failed to write `{}`: {err}", path.display()))
+        })?;
+        (path, existed)
+    };
 
     Ok(InitResult {
         schema_version: SCHEMA_VERSION,
         path: target,
-        overwritten: existed,
+        overwritten,
     })
 }
 

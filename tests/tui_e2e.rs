@@ -28,6 +28,11 @@ fn tui_views_filter_sort_clipboard_ai_digest_and_config_save() {
     let mut driver = NyScopeTuiDriver::new(ws.root.clone(), loaded, app_ctx);
     assert_eq!(driver.current_route(), NyScopeRoute::Files);
 
+    // 0. First run with no `.toml` shows Welcome setup modal; press Esc to skip for this flow
+    let welcome = driver.render_to_string(120, 32).expect("render welcome");
+    assert!(welcome.contains("Welcome to NyScope"));
+    driver.press(KeyCode::Esc, KeyModifiers::NONE);
+
     // 1. Initial Files view renders giant.rs + File Inspector
     let frame1 = driver.render_to_string(120, 32).expect("render files");
     assert!(frame1.contains("NyScope"));
@@ -141,4 +146,74 @@ fn tui_views_filter_sort_clipboard_ai_digest_and_config_save() {
     assert!(driver.should_quit());
 
     let _ = NyScopeConfig::default();
+}
+
+#[test]
+fn tui_first_run_creates_both_tomls_and_skips_on_subsequent_launch() {
+    let ws = build_sample_project("tui-first-run");
+    let loaded =
+        load_layered_config(Some(&ws.root), None, Some(&ws.global_cfg)).expect("load config");
+    assert!(loaded.sources.is_empty());
+
+    let store = ConfigStore::with_global_dir(loaded.clone(), &ws.global_cfg);
+    let app_ctx = Arc::new(
+        AppContext::new()
+            .with_service(nyscope::scanner::AnalyzerService::new())
+            .with_service(store)
+            .with_service(Clipboard::memory()),
+    );
+
+    let mut driver = NyScopeTuiDriver::new(ws.root.clone(), loaded, app_ctx);
+    let screen = driver.render_to_string(120, 32).expect("render modal");
+    assert!(screen.contains("Welcome to NyScope — Initial Setup"));
+
+    // Press `b` to create both global `config.toml` and project `.nyscope.toml`
+    driver.press(KeyCode::Char('b'), KeyModifiers::NONE);
+
+    let global_toml =
+        fs::read_to_string(ws.global_cfg.join("config.toml")).expect("global config.toml created");
+    let project_toml =
+        fs::read_to_string(ws.root.join(".nyscope.toml")).expect("project .nyscope.toml created");
+    assert!(global_toml.contains("[appearance]"));
+    assert!(project_toml.contains("[thresholds]"));
+
+    // Subsequent launch finds both layers and MUST NOT show the setup modal again
+    let reloaded =
+        load_layered_config(Some(&ws.root), None, Some(&ws.global_cfg)).expect("reload config");
+    assert_eq!(reloaded.sources.len(), 2);
+    let store2 = ConfigStore::with_global_dir(reloaded.clone(), &ws.global_cfg);
+    let app_ctx2 = Arc::new(
+        AppContext::new()
+            .with_service(nyscope::scanner::AnalyzerService::new())
+            .with_service(store2)
+            .with_service(Clipboard::memory()),
+    );
+    let mut driver2 = NyScopeTuiDriver::new(ws.root.clone(), reloaded, app_ctx2);
+    let screen2 = driver2
+        .render_to_string(120, 32)
+        .expect("render second run");
+    assert!(
+        !screen2.contains("Welcome to NyScope — Initial Setup"),
+        "modal should not appear once config exists"
+    );
+}
+
+#[test]
+fn tui_first_run_customize_opens_config_tab() {
+    let ws = build_sample_project("tui-first-run-custom");
+    let loaded =
+        load_layered_config(Some(&ws.root), None, Some(&ws.global_cfg)).expect("load config");
+    let store = ConfigStore::with_global_dir(loaded.clone(), &ws.global_cfg);
+    let app_ctx = Arc::new(
+        AppContext::new()
+            .with_service(nyscope::scanner::AnalyzerService::new())
+            .with_service(store)
+            .with_service(Clipboard::memory()),
+    );
+
+    let mut driver = NyScopeTuiDriver::new(ws.root.clone(), loaded, app_ctx);
+    driver.press(KeyCode::Char('c'), KeyModifiers::NONE);
+    assert_eq!(driver.current_route(), NyScopeRoute::Config);
+    let screen = driver.render_to_string(120, 32).expect("render config");
+    assert!(screen.contains("Configuration & Thresholds"));
 }

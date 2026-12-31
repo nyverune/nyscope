@@ -1,6 +1,6 @@
 [package]
 name = "nyscope"
-version = "0.1.0"
+version = "0.1.1"
 description = "Lightweight, configurable source code analyzer with Nyverune TUI & AI/CI-friendly CLI, built with Nyrui."
 authors = ["Nyverune <nyverune@proton.me>"]
 license = "MIT"

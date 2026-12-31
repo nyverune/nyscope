@@ -2,6 +2,12 @@
 
 All notable changes to **NyScope** will be documented in this file.
 
+## [0.1.1] - 2026-12-31
+
+### Added
+- Interactive **First-Run Setup Modal** in the TUI when neither `~/.config/nyscope/config.toml` nor `.nyscope.toml` exists yet, allowing users to create project `.nyscope.toml` (`p`), global `config.toml` (`g`), both (`b`), jump to `4 Config` (`c`), or skip (`s`/`Esc`).
+- `nyscope init --global` CLI flag to generate a starter `~/.config/nyscope/config.toml`.
+
 ## [0.1.0] - 2026-12-31
 
 ### Added
