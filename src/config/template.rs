@@ -75,6 +75,15 @@ pub fn render_starter_project_toml(project_root: &Path, cfg: &NyScopeConfig) -> 
     out.push_str(&format!("ascending = {}\n", cfg.output.ascending));
     out.push_str(&format!("only_exceeded = {}\n\n", cfg.output.only_exceeded));
 
+    out.push_str(
+        "# Optional automatic CLI flags per subcommand & named presets (`nyscope -P ci check`):\n",
+    );
+    out.push_str("# [cli]\n");
+    out.push_str("# check = [\"--strict\"]\n");
+    out.push_str("# [profiles.ci]\n");
+    out.push_str("# global = [\"--format\", \"json\"]\n");
+    out.push_str("# check = [\"--strict\", \"--changed-ref\", \"origin/main\"]\n\n");
+
     out.push_str("# Optional per-path threshold overrides (e.g. allow larger test suites):\n");
     out.push_str("# [[overrides]]\n");
     out.push_str("# glob = \"**/tests/**\"\n");

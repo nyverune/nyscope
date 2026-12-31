@@ -69,6 +69,16 @@ impl NyScopeConfig {
                 );
             }
         }
+        self.cli.validate("cli", &mut errs);
+        for (name, profile) in &self.profiles {
+            if name.trim().is_empty() || name.chars().any(char::is_whitespace) {
+                errs.add(
+                    "profiles",
+                    format!("invalid profile name `{name}` (cannot be empty or contain spaces)"),
+                );
+            }
+            profile.validate("profiles", &mut errs);
+        }
         errs.into_result()
     }
 }

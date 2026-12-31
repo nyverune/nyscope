@@ -78,9 +78,26 @@ only_exceeded = false
 glob = "**/tests/**"
 warn_lines = 600
 max_lines = 1200
+
+# Automatic CLI flags per subcommand (great for repos without package.json/Makefile)
+[cli]
+global = []
+scan = ["--only-exceeded"]
+check = ["--strict"]
+
+# Reusable named presets (`nyscope --profile ci check` or `nyscope -P ai scan`)
+[profiles.ci]
+global = ["--format", "json"]
+check = ["--strict", "--changed-ref", "origin/main"]
+
+[profiles.ai]
+global = ["--ai"]
+scan = ["--only-exceeded", "--limit", "15"]
 ```
 
-Global defaults can be placed in `~/.config/nyscope/config.toml` (including `[appearance] theme = "nyverune"` or `"light"` and custom `[theme]` TrueColor tokens).
+Explicit CLI flags always override `[cli]` and `[profiles.<name>]`, and `--no-default-flags` (or `NYSCOPE_NO_DEFAULT_FLAGS=1`) bypasses automatic flags for one-off runs.
+
+Global defaults can be placed in `~/.config/nyscope/config.toml` (including `[appearance] theme = "nyverune"` or `"light"`, custom `[theme]` TrueColor tokens, `[cli]`, and `[profiles.*]`).
 
 ---
 

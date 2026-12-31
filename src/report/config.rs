@@ -134,7 +134,27 @@ impl CliOutput for ConfigView {
             } else {
                 "desc"
             },
-        )
+        )?;
+        if !self.config.cli.is_empty() || !self.config.profiles.is_empty() {
+            let profile_names: Vec<&str> =
+                self.config.profiles.keys().map(String::as_str).collect();
+            let profiles_display = if profile_names.is_empty() {
+                String::from("none")
+            } else {
+                profile_names.join(", ")
+            };
+            writeln!(
+                writer,
+                "  cli defaults = {} · profiles = [{}]",
+                if self.config.cli.is_empty() {
+                    "none"
+                } else {
+                    "configured"
+                },
+                profiles_display,
+            )?;
+        }
+        Ok(())
     }
 
     fn write_plain(&self, writer: &mut dyn Write) -> io::Result<()> {
@@ -148,6 +168,7 @@ impl CliOutput for ConfigView {
         writeln!(writer, "max_lines\t{}", t.max_lines)?;
         writeln!(writer, "warn_bytes\t{}", t.warn_bytes)?;
         writeln!(writer, "max_bytes\t{}", t.max_bytes)?;
-        writeln!(writer, "overrides\t{}", self.config.overrides.len())
+        writeln!(writer, "overrides\t{}", self.config.overrides.len())?;
+        writeln!(writer, "profiles\t{}", self.config.profiles.len())
     }
 }

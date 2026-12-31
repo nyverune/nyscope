@@ -1,8 +1,10 @@
 //! Configuration schema structs, defaults, and semantic validation for **NyScope**.
 
+use crate::config::cli_flags::CliDefaultsConfig;
 use crate::config::size::{deserialize_byte_size, deserialize_opt_byte_size};
 use crate::config::theme::{AppearanceConfig, ThemePalette};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Default soft line-count warning threshold.
 pub const DEFAULT_WARN_LINES: usize = 300;
@@ -248,4 +250,10 @@ pub struct NyScopeConfig {
     /// Per-glob threshold overrides (`[[overrides]]`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub overrides: Vec<PathOverride>,
+    /// Automatic CLI flags applied per subcommand (`[cli]`).
+    #[serde(default, skip_serializing_if = "CliDefaultsConfig::is_empty")]
+    pub cli: CliDefaultsConfig,
+    /// Named CLI flag presets activated via `--profile <NAME>` / `-P <NAME>` (`[profiles.<name>]`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub profiles: BTreeMap<String, CliDefaultsConfig>,
 }

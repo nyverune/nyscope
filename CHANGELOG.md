@@ -2,6 +2,12 @@
 
 All notable changes to **NyScope** will be documented in this file.
 
+## [0.1.3] - 2026-12-31
+
+### Added
+- `[cli]` configuration section in `.nyscope.toml` and `~/.config/nyscope/config.toml` to automatically inject global and per-subcommand flags (`scan`, `check`, `top`, `tree`, `stats`, `inspect`) with explicit CLI precedence and `--no-default-flags` (`NYSCOPE_NO_DEFAULT_FLAGS`) bypass.
+- Named `[profiles.<name>]` CLI flag presets activated via `--profile <NAME>` / `-P <NAME>` (or `NYSCOPE_PROFILE`), validated by `nyscope config --validate`.
+
 ## [0.1.2] - 2026-12-31
 
 ### Added

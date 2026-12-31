@@ -18,7 +18,9 @@ use crate::actions::{
     CheckGateStatus, CheckProject, DirectoryTree, InitProjectConfig, InspectFile, LanguageStats,
     ManageConfig, ScanProject, TopFiles,
 };
-use crate::config::{ConfigStore, NyScopeConfig, load_layered_config};
+use crate::config::{
+    ConfigStore, NyScopeConfig, apply_configured_flags, extract_wrapper_args, load_layered_config,
+};
 use crate::scanner::AnalyzerService;
 use crate::tui::clipboard::default_clipboard;
 use nyrui::prelude::*;
@@ -53,6 +55,23 @@ pub fn build_application_with_services(
         .about(
             "Lightweight, configurable source code analyzer with Nyverune TUI, CI gates, and AI-ready digests.",
         )
+        .configure_command(|cmd| {
+            cmd.arg(
+                clap::Arg::new("profile")
+                    .short('P')
+                    .long("profile")
+                    .value_name("NAME")
+                    .global(true)
+                    .help("Apply named `[profiles.<name>]` CLI flag preset from config"),
+            )
+            .arg(
+                clap::Arg::new("no_default_flags")
+                    .long("no-default-flags")
+                    .action(clap::ArgAction::SetTrue)
+                    .global(true)
+                    .help("Disable automatic `[cli]` flags from `.nyscope.toml` / `config.toml`"),
+            )
+        })
         .register_cli_action::<ScanProject>()
         .register_cli_action::<CheckProject>()
         .register_cli_action::<TopFiles>()
@@ -88,18 +107,58 @@ where
     T: Into<OsString>,
 {
     let raw_args: Vec<OsString> = args.into_iter().map(Into::into).collect();
-    let effective_args = maybe_inject_piped_scan(raw_args, is_terminal);
+    let extracted = match extract_wrapper_args(raw_args) {
+        Ok(e) => e,
+        Err(err) => {
+            let _ = writeln!(stderr, "error: {err}");
+            return err.to_exit_code();
+        }
+    };
+    let piped_args = maybe_inject_piped_scan(extracted.cleaned_args, is_terminal);
 
-    let loaded =
-        load_layered_config(Some(&root_dir), None, global_config_dir).unwrap_or_else(|_| {
-            LoadedConfig {
-                value: NyScopeConfig::default(),
-                sources: Vec::new(),
-                global_path: None,
-                project_path: None,
-                explicit_path: None,
+    let config_dir = extracted
+        .target_hint
+        .as_deref()
+        .map(|p| {
+            let resolved = if p.is_absolute() {
+                p.to_path_buf()
+            } else {
+                root_dir.join(p)
+            };
+            if resolved.is_file() {
+                resolved.parent().unwrap_or(&resolved).to_path_buf()
+            } else {
+                resolved
             }
-        });
+        })
+        .filter(|p| p.exists())
+        .unwrap_or_else(|| root_dir.clone());
+
+    let loaded = load_layered_config(
+        Some(&config_dir),
+        extracted.explicit_config.as_deref(),
+        global_config_dir,
+    )
+    .unwrap_or_else(|_| LoadedConfig {
+        value: NyScopeConfig::default(),
+        sources: Vec::new(),
+        global_path: None,
+        project_path: None,
+        explicit_path: None,
+    });
+
+    let effective_args = match apply_configured_flags(
+        piped_args,
+        &loaded.value,
+        extracted.profile.as_deref(),
+        extracted.no_default_flags,
+    ) {
+        Ok(a) => a,
+        Err(err) => {
+            let _ = writeln!(stderr, "error: {err}");
+            return err.to_exit_code();
+        }
+    };
 
     let config_store = match global_config_dir {
         Some(gdir) => ConfigStore::with_global_dir(loaded.clone(), gdir),

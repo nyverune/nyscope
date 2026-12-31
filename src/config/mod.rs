@@ -7,6 +7,8 @@
 //! 4. Explicit config path (`--config <PATH>` or `$NYSCOPE_CONFIG`)
 //! 5. Per-command CLI flags
 
+pub mod cli_flags;
+pub mod flag_inject;
 pub mod size;
 pub mod store;
 pub mod template;
@@ -14,6 +16,8 @@ pub mod theme;
 pub mod types;
 pub mod validate;
 
+pub use cli_flags::{CliDefaultsConfig, ENV_NO_DEFAULT_FLAGS, ENV_PROFILE, canonical_subcommand};
+pub use flag_inject::{ExtractedWrapperArgs, apply_configured_flags, extract_wrapper_args};
 pub use size::{format_bytes, format_bytes_compact, parse_byte_size};
 pub use store::{ConfigStore, ENV_CONFIG_PATH, load_layered_config};
 pub use template::{
