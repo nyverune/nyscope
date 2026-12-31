@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+set -eu
+
+export PATH="$HOME/.cargo/bin:$PATH"
+
+echo "[git-hook: pre-push] Verifying documentation (cargo doc)..."
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+
+echo "[git-hook: pre-push] Running test suite..."
+cargo test --all-targets

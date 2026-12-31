@@ -1,0 +1,26 @@
+# NyScope project configuration (dogfooding NyScope on itself!)
+# File size is a signal, not a verdict — keep source modules focused and document any justified override.
+
+[thresholds]
+warn_lines = 300
+max_lines = 600
+warn_bytes = "25KB"
+max_bytes = "60KB"
+
+[filters]
+respect_gitignore = true
+include = []
+exclude = ["target/**"]
+extensions = []
+languages = []
+
+[output]
+sort = "lines"
+ascending = false
+only_exceeded = false
+
+# Justified override: declarative static lookup table covering 45+ languages and comment syntaxes.
+[[overrides]]
+glob = "src/lang.rs"
+warn_lines = 400
+max_lines = 600

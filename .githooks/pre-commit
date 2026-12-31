@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+set -eu
+
+export PATH="$HOME/.cargo/bin:$PATH"
+
+echo "[git-hook: pre-commit] Checking formatting (cargo fmt)..."
+cargo fmt -- --check
+
+echo "[git-hook: pre-commit] Running static analysis (cargo clippy)..."
+cargo clippy --all-targets -- -D warnings

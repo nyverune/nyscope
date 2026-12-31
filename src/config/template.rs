@@ -1,0 +1,111 @@
+//! Starter and serialized `.nyscope.toml` template rendering.
+
+use crate::config::size::format_bytes_compact;
+use crate::config::types::NyScopeConfig;
+use std::path::Path;
+
+/// Generates a clean, well-documented starter `.nyscope.toml` tailored to `project_root`.
+#[must_use]
+pub fn render_starter_project_toml(project_root: &Path, cfg: &NyScopeConfig) -> String {
+    let mut stack_excludes: Vec<&str> = Vec::new();
+    if project_root.join("Cargo.toml").is_file() {
+        stack_excludes.push("target/**");
+    }
+    if project_root.join("package.json").is_file() {
+        stack_excludes.push("node_modules/**");
+        stack_excludes.push("dist/**");
+    }
+    if project_root.join("pyproject.toml").is_file()
+        || project_root.join("requirements.txt").is_file()
+    {
+        stack_excludes.push(".venv/**");
+        stack_excludes.push("**/__pycache__/**");
+    }
+    if project_root.join("go.mod").is_file() {
+        stack_excludes.push("vendor/**");
+    }
+
+    let mut out = String::new();
+    out.push_str("# NyScope project configuration\n");
+    out.push_str(
+        "# File size is a signal, not a verdict — tune thresholds to fit your codebase.\n",
+    );
+    out.push_str("# Global defaults live in ~/.config/nyscope/config.toml; this file overrides them per project.\n\n");
+
+    out.push_str("[thresholds]\n");
+    out.push_str(&format!("warn_lines = {}\n", cfg.thresholds.warn_lines));
+    out.push_str(&format!("max_lines = {}\n", cfg.thresholds.max_lines));
+    out.push_str(&format!(
+        "warn_bytes = \"{}\"\n",
+        format_bytes_compact(cfg.thresholds.warn_bytes)
+    ));
+    out.push_str(&format!(
+        "max_bytes = \"{}\"\n\n",
+        format_bytes_compact(cfg.thresholds.max_bytes)
+    ));
+
+    out.push_str("[filters]\n");
+    out.push_str(&format!(
+        "respect_gitignore = {}\n",
+        cfg.filters.respect_gitignore
+    ));
+    out.push_str("include = []\n");
+    if !cfg.filters.exclude.is_empty() {
+        let quoted: Vec<String> = cfg
+            .filters
+            .exclude
+            .iter()
+            .map(|e| format!("\"{}\"", e.replace('"', "\\\"")))
+            .collect();
+        out.push_str(&format!("exclude = [{}]\n", quoted.join(", ")));
+    } else if !stack_excludes.is_empty() {
+        let quoted: Vec<String> = stack_excludes.iter().map(|e| format!("\"{e}\"")).collect();
+        out.push_str(&format!("exclude = [{}]\n", quoted.join(", ")));
+    } else {
+        out.push_str("exclude = [\"**/generated/**\"]\n");
+    }
+    out.push_str("extensions = []\n");
+    out.push_str("languages = []\n\n");
+
+    out.push_str("[output]\n");
+    out.push_str(&format!(
+        "sort = \"{}\"\n",
+        cfg.output.sort.label().to_ascii_lowercase()
+    ));
+    out.push_str(&format!("ascending = {}\n", cfg.output.ascending));
+    out.push_str(&format!("only_exceeded = {}\n\n", cfg.output.only_exceeded));
+
+    out.push_str("# Optional per-path threshold overrides (e.g. allow larger test suites):\n");
+    out.push_str("# [[overrides]]\n");
+    out.push_str("# glob = \"**/tests/**\"\n");
+    out.push_str("# warn_lines = 600\n");
+    out.push_str("# max_lines = 1200\n");
+    out
+}
+
+/// Renders a concise `.nyscope.toml` preserving active thresholds, filters, output, and overrides.
+#[must_use]
+pub fn render_project_config_toml(cfg: &NyScopeConfig) -> String {
+    let mut out = render_starter_project_toml(Path::new("."), cfg);
+    if !cfg.overrides.is_empty() {
+        out.push('\n');
+        for ov in &cfg.overrides {
+            out.push_str("[[overrides]]\n");
+            out.push_str(&format!("glob = \"{}\"\n", ov.glob.replace('"', "\\\"")));
+            if let Some(w) = ov.warn_lines {
+                out.push_str(&format!("warn_lines = {w}\n"));
+            }
+            if let Some(m) = ov.max_lines {
+                out.push_str(&format!("max_lines = {m}\n"));
+            }
+            if let Some(w) = ov.warn_bytes {
+                out.push_str(&format!("warn_bytes = \"{}\"\n", format_bytes_compact(w)));
+            }
+            if let Some(m) = ov.max_bytes {
+                out.push_str(&format!("max_bytes = \"{}\"\n", format_bytes_compact(m)));
+            }
+            out.push('\n');
+        }
+    }
+    out
+}

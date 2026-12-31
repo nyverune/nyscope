@@ -1,0 +1,14 @@
+# Changelog
+
+All notable changes to **NyScope** will be documented in this file.
+
+## [0.1.0] - 2026-12-31
+
+### Added
+- Clean Rust (Edition 2024) implementation of **NyScope** on top of `nyrui = "0.3.1"`.
+- Fast streaming file-size, line-count (`lines`, `code`, `comment`, `blank`), longest-line, indentation, and top-level structural outline analyzer across 45+ programming languages with NUL-byte binary skipping.
+- Layered global (`~/.config/nyscope/config.toml`) + project-local (`.nyscope.toml` / `nyscope.toml`) + explicit (`--config` / `$NYSCOPE_CONFIG`) TOML configuration powered by `nyrui::prelude::ConfigLoader`.
+- Per-path glob threshold overrides (`[[overrides]]`), `.gitignore` / `.nyscopeignore` respect, and Git-aware `--changed` / `--changed-ref` scoping.
+- Dual-interface CLI subcommands: `scan`, `check` (CI gate with exit code `1` and intact `stdout`), `top`, `tree`, `stats`, `inspect`, `init`, and `config`, supporting `--format table|plain|json` (`schema_version = 1`) and token-efficient `--ai` digests.
+- Interactive Nyverune TUI with `Files` + live structural `File Inspector`, expandable `Hotspots` `TreeView`, `Languages` breakdown, editable `Config` `.nyscope.toml` form, live `/` query filter, `y` AI digest copy, `Ctrl+P` Command Palette, `Ctrl+T` persistent theme toggle, and native `Ctrl+C`/`Ctrl+V`/`Ctrl+X` clipboard support.
+- Automatic TTY degradation: bare `nyscope` launches TUI in a terminal and headless `scan` when piped.

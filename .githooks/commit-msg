@@ -1,0 +1,18 @@
+#!/usr/bin/env sh
+set -eu
+
+commit_msg_file="$1"
+first_line="$(head -n 1 "$commit_msg_file")"
+
+if echo "$first_line" | grep -Eq '^(Merge|Revert) '; then
+    exit 0
+fi
+
+pattern='^(feat|fix|refactor|perf|docs|test|build|ci|chore|style)(\([a-z0-9_,-]+\))?!?: .{3,120}$'
+
+if ! echo "$first_line" | grep -Eq "$pattern"; then
+    echo "ERROR: Invalid commit message format:" >&2
+    echo "  $first_line" >&2
+    echo "Use Conventional Commits: <type>(<scope>): <description>" >&2
+    exit 1
+fi
