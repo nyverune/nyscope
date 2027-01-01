@@ -20,6 +20,7 @@ function buildFilterArgs(options = {}) {
   if (options.onlyExceeded) args.push("--only-exceeded");
   if (options.limit !== undefined) args.push("--limit", String(options.limit));
   if (options.sort) args.push("--sort", options.sort);
+  if (options.metric) args.push("--metric", options.metric);
   if (options.warnLines !== undefined) args.push("--warn-lines", String(options.warnLines));
   if (options.maxLines !== undefined) args.push("--max-lines", String(options.maxLines));
   return args;

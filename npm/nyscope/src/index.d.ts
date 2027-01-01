@@ -1,8 +1,11 @@
 export type Severity = "ok" | "warning" | "critical";
 
+export type ThresholdMetric = "lines" | "code";
+
 export type SortBy = "lines" | "code" | "bytes" | "ratio" | "path";
 
 export interface ThresholdConfig {
+  threshold_metric: ThresholdMetric;
   warn_lines: number;
   max_lines: number;
   warn_bytes: number;
@@ -25,6 +28,7 @@ export interface FileFinding {
   ratio: number;
   effective_thresholds: ThresholdConfig;
   matched_override?: string;
+  delta_lines?: number;
 }
 
 export interface ScanSummary {
@@ -152,6 +156,7 @@ export interface FilterOptions extends RunOptions {
   onlyExceeded?: boolean;
   limit?: number;
   sort?: SortBy;
+  metric?: ThresholdMetric;
   warnLines?: number;
   maxLines?: number;
 }
