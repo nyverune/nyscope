@@ -1,0 +1,179 @@
+name: "NyScope Code Size Check"
+description: "Fast, configurable source code size & hotspot gate powered by NyScope (prebuilt Rust binary, zero Rust toolchain needed)."
+author: "Nyverune"
+
+branding:
+  icon: "bar-chart-2"
+  color: "purple"
+
+inputs:
+  version:
+    description: "NyScope release version tag to download (e.g. 'v0.2.0' or 'latest')."
+    required: false
+    default: "latest"
+  subcommand:
+    description: "NyScope subcommand to execute (default: 'check')."
+    required: false
+    default: "check"
+  path:
+    description: "Target path to analyze (default: '.')."
+    required: false
+    default: "."
+  strict:
+    description: "Treat warning-level findings as failures (exit 1)."
+    required: false
+    default: "false"
+  metric:
+    description: "Threshold line metric: 'lines' (default) or 'code'."
+    required: false
+    default: ""
+  changed:
+    description: "Analyze only working-tree modified files."
+    required: false
+    default: "false"
+  changed-ref:
+    description: "Analyze only files changed relative to a Git ref (e.g. 'origin/main')."
+    required: false
+    default: ""
+  config:
+    description: "Explicit path to a .nyscope.toml configuration file."
+    required: false
+    default: ""
+  profile:
+    description: "Named [profiles.<name>] preset from .nyscope.toml."
+    required: false
+    default: ""
+  format:
+    description: "Output format: 'table', 'plain', or 'json'."
+    required: false
+    default: "table"
+  ai:
+    description: "Emit ultra-compact --ai digest instead of table output."
+    required: false
+    default: "false"
+  extra-args:
+    description: "Additional CLI arguments forwarded verbatim to nyscope."
+    required: false
+    default: ""
+  working-directory:
+    description: "Working directory for running nyscope."
+    required: false
+    default: "."
+  fail-on-violation:
+    description: "Fail the workflow step when nyscope exits non-zero."
+    required: false
+    default: "true"
+
+outputs:
+  passed:
+    description: "'true' if nyscope exited 0, 'false' otherwise."
+    value: ${{ steps.run.outputs.passed }}
+  exit-code:
+    description: "Process exit code returned by nyscope."
+    value: ${{ steps.run.outputs.exit_code }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Download & verify NyScope binary
+      id: install
+      shell: bash
+      env:
+        NYSCOPE_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        OS="$(uname -s)"
+        ARCH="$(uname -m)"
+        case "${OS}:${ARCH}" in
+          Linux:x86_64)            TARGET="x86_64-unknown-linux-gnu"; EXT="tar.gz"; BIN="nyscope" ;;
+          Linux:aarch64|Linux:arm64) TARGET="aarch64-unknown-linux-gnu"; EXT="tar.gz"; BIN="nyscope" ;;
+          Darwin:arm64)            TARGET="aarch64-apple-darwin"; EXT="tar.gz"; BIN="nyscope" ;;
+          Darwin:x86_64)           TARGET="x86_64-apple-darwin"; EXT="tar.gz"; BIN="nyscope" ;;
+          MINGW*|MSYS*|CYGWIN*)    TARGET="x86_64-pc-windows-msvc"; EXT="zip"; BIN="nyscope.exe" ;;
+          *) echo "::error::Unsupported runner platform ${OS}:${ARCH}"; exit 1 ;;
+        esac
+
+        if [ "${NYSCOPE_VERSION}" = "latest" ]; then
+          TAG="$(curl -fsSL https://api.github.com/repos/nyverune/nyscope/releases/latest | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
+        else
+          TAG="v${NYSCOPE_VERSION#v}"
+        fi
+
+        ARCHIVE="nyscope-${TAG}-${TARGET}.${EXT}"
+        BASE_URL="https://github.com/nyverune/nyscope/releases/download/${TAG}"
+        INSTALL_DIR="${RUNNER_TEMP}/nyscope-${TAG}"
+        mkdir -p "${INSTALL_DIR}"
+
+        curl -fsSL "${BASE_URL}/${ARCHIVE}" -o "${INSTALL_DIR}/${ARCHIVE}"
+        curl -fsSL "${BASE_URL}/checksums.txt" -o "${INSTALL_DIR}/checksums.txt"
+        (cd "${INSTALL_DIR}" && grep " ${ARCHIVE}$" checksums.txt | sha256sum -c -)
+
+        if [ "${EXT}" = "tar.gz" ]; then
+          tar -xzf "${INSTALL_DIR}/${ARCHIVE}" -C "${INSTALL_DIR}" "${BIN}"
+          chmod +x "${INSTALL_DIR}/${BIN}"
+        else
+          unzip -qo "${INSTALL_DIR}/${ARCHIVE}" "${BIN}" -d "${INSTALL_DIR}"
+        fi
+        echo "${INSTALL_DIR}" >> "${GITHUB_PATH}"
+
+    - name: Run NyScope
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_SUBCOMMAND: ${{ inputs.subcommand }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_METRIC: ${{ inputs.metric }}
+        INPUT_CHANGED: ${{ inputs.changed }}
+        INPUT_CHANGED_REF: ${{ inputs.changed-ref }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_PROFILE: ${{ inputs.profile }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_AI: ${{ inputs.ai }}
+        INPUT_EXTRA_ARGS: ${{ inputs.extra-args }}
+        INPUT_FAIL: ${{ inputs.fail-on-violation }}
+      run: |
+        set -euo pipefail
+        ARGS=()
+        [ -n "${INPUT_PROFILE}" ] && ARGS+=(--profile "${INPUT_PROFILE}")
+        ARGS+=("${INPUT_SUBCOMMAND}")
+        [ -n "${INPUT_PATH}" ] && [ "${INPUT_PATH}" != "." ] && ARGS+=("${INPUT_PATH}")
+        [ -n "${INPUT_CONFIG}" ] && ARGS+=(--config "${INPUT_CONFIG}")
+        [ -n "${INPUT_METRIC}" ] && ARGS+=(--metric "${INPUT_METRIC}")
+        [ "${INPUT_STRICT}" = "true" ] && ARGS+=(--strict)
+        [ "${INPUT_CHANGED}" = "true" ] && ARGS+=(--changed)
+        [ -n "${INPUT_CHANGED_REF}" ] && ARGS+=(--changed-ref "${INPUT_CHANGED_REF}")
+        if [ "${INPUT_AI}" = "true" ]; then
+          ARGS+=(--ai)
+        elif [ -n "${INPUT_FORMAT}" ] && [ "${INPUT_FORMAT}" != "table" ]; then
+          ARGS+=(--format "${INPUT_FORMAT}")
+        fi
+        if [ -n "${INPUT_EXTRA_ARGS}" ]; then
+          # shellcheck disable=SC2206
+          EXTRA=(${INPUT_EXTRA_ARGS})
+          ARGS+=("${EXTRA[@]}")
+        fi
+
+        set +e
+        OUT_FILE="${RUNNER_TEMP}/nyscope-output.txt"
+        nyscope "${ARGS[@]}" | tee "${OUT_FILE}"
+        EXIT_CODE="${PIPESTATUS[0]}"
+        set -e
+
+        PASSED="false"
+        [ "${EXIT_CODE}" -eq 0 ] && PASSED="true"
+        echo "passed=${PASSED}" >> "${GITHUB_OUTPUT}"
+        echo "exit_code=${EXIT_CODE}" >> "${GITHUB_OUTPUT}"
+
+        {
+          echo "### NyScope (${INPUT_SUBCOMMAND})"
+          echo ""
+          echo '```text'
+          cat "${OUT_FILE}"
+          echo '```'
+        } >> "${GITHUB_STEP_SUMMARY}"
+
+        if [ "${INPUT_FAIL}" = "true" ] && [ "${EXIT_CODE}" -ne 0 ]; then
+          exit "${EXIT_CODE}"
+        fi
