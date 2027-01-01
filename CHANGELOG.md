@@ -2,6 +2,12 @@
 
 All notable changes to **NyScope** will be documented in this file.
 
+## [0.2.1] - 2027-01-01
+
+### Improved
+- **Active `threshold_metric` visibility in CLI reports:** `nyscope config --validate` now displays `metric = <lines|code>` in table output (and `threshold_metric` in plain output), and `nyscope scan` / `nyscope check` summary lines explicitly include `(lines)` or `(code)` next to line limits (e.g. `limits: 300/600L (code), 25KB/60KB`).
+- **Cleaner passing `nyscope check` output:** Omitted the redundant `✓ No matching files found.` notice before `✓ All N scanned files are within thresholds.` when a check passes with zero violations.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added
