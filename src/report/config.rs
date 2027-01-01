@@ -110,7 +110,8 @@ impl CliOutput for ConfigView {
         writeln!(writer, "{ANSI_BOLD}Thresholds:{ANSI_RESET}")?;
         writeln!(
             writer,
-            "  warn_lines = {} · max_lines = {} · warn_bytes = {} · max_bytes = {}",
+            "  metric = {} · warn_lines = {} · max_lines = {} · warn_bytes = {} · max_bytes = {}",
+            t.threshold_metric.as_str(),
             t.warn_lines,
             t.max_lines,
             format_bytes_compact(t.warn_bytes),
@@ -164,6 +165,7 @@ impl CliOutput for ConfigView {
         if let Some(p) = &self.project_path {
             writeln!(writer, "project_path\t{}", p.display())?;
         }
+        writeln!(writer, "threshold_metric\t{}", t.threshold_metric.as_str())?;
         writeln!(writer, "warn_lines\t{}", t.warn_lines)?;
         writeln!(writer, "max_lines\t{}", t.max_lines)?;
         writeln!(writer, "warn_bytes\t{}", t.warn_bytes)?;

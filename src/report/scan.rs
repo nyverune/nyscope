@@ -64,7 +64,13 @@ impl CliOutput for ScanReport {
             let digest = format_ai_scan_digest("NYSCOPE_SCAN", &self.as_scan_data(), None, None);
             return writer.write_all(digest.as_bytes());
         }
-        write_findings_table(writer, &self.title, &self.as_scan_data(), None)
+        write_findings_table(
+            writer,
+            &self.title,
+            &self.as_scan_data(),
+            None,
+            Some("No matching files found."),
+        )
     }
 
     fn write_plain(&self, writer: &mut dyn Write) -> io::Result<()> {
@@ -153,7 +159,13 @@ impl CliOutput for CheckReport {
         } else {
             (ANSI_CRIT, "FAIL")
         };
-        write_findings_table(writer, "Threshold Check", &self.as_scan_data(), Some(badge))?;
+        write_findings_table(
+            writer,
+            "Threshold Check",
+            &self.as_scan_data(),
+            Some(badge),
+            None,
+        )?;
         if self.passed {
             if self.summary.files_warn > 0 && !self.strict {
                 writeln!(

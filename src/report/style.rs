@@ -152,6 +152,7 @@ pub(crate) fn write_findings_table(
     title: &str,
     data: &ScanData,
     status_badge: Option<(&str, &str)>,
+    empty_notice: Option<&str>,
 ) -> io::Result<()> {
     let s = &data.summary;
     write!(
@@ -165,7 +166,7 @@ pub(crate) fn write_findings_table(
 
     writeln!(
         writer,
-        "{ANSI_MUTED}Scanned {files} files ({lines} lines, {size}) · {ok_c}{ok} ok{ANSI_RESET}{ANSI_MUTED} · {warn_c}{warn} warn{ANSI_RESET}{ANSI_MUTED} · {crit_c}{crit} crit{ANSI_RESET}{ANSI_MUTED} · limits: {wl}/{ml}L, {wb}/{mb}{ANSI_RESET}",
+        "{ANSI_MUTED}Scanned {files} files ({lines} lines, {size}) · {ok_c}{ok} ok{ANSI_RESET}{ANSI_MUTED} · {warn_c}{warn} warn{ANSI_RESET}{ANSI_MUTED} · {crit_c}{crit} crit{ANSI_RESET}{ANSI_MUTED} · limits: {wl}/{ml}L ({metric}), {wb}/{mb}{ANSI_RESET}",
         files = s.files_scanned,
         lines = s.total_lines,
         size = format_bytes(s.total_bytes),
@@ -177,15 +178,19 @@ pub(crate) fn write_findings_table(
         crit = s.files_crit,
         wl = data.thresholds.warn_lines,
         ml = data.thresholds.max_lines,
+        metric = data.thresholds.threshold_metric.as_str(),
         wb = format_bytes_compact(data.thresholds.warn_bytes),
         mb = format_bytes_compact(data.thresholds.max_bytes),
     )?;
-    writeln!(writer)?;
 
     if data.files.is_empty() {
-        writeln!(writer, "{ANSI_OK}✓ No matching files found.{ANSI_RESET}")?;
+        if let Some(msg) = empty_notice {
+            writeln!(writer)?;
+            writeln!(writer, "{ANSI_OK}✓ {msg}{ANSI_RESET}")?;
+        }
         return Ok(());
     }
+    writeln!(writer)?;
 
     let path_width = data
         .files

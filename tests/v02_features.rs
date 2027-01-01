@@ -217,3 +217,65 @@ async fn git_staged_reports_net_line_deltas_in_json_table_and_ai() {
         "expected DELTA column with +10L in table, got: {table_text}"
     );
 }
+
+#[tokio::test]
+async fn cli_reports_display_active_threshold_metric_and_clean_pass_output() {
+    let ws = TempWorkspace::new("metric-visibility");
+    let py = format!(
+        "{}{}",
+        "# comment\n".repeat(35),
+        "def f(): return 1\n".repeat(8)
+    );
+    ws.write_file("src/service.py", &py);
+    let root = ws.root.to_string_lossy().to_string();
+
+    let cfg = |f: &'static str| ["nyscope", "config", &root, "--validate", "--format", f];
+    let chk = |f: &'static str| ["nyscope", "check", &root, "--strict", "--format", f];
+
+    for (metric, expect_pass) in [("lines", false), ("code", true)] {
+        let toml = format!(
+            "[thresholds]\nthreshold_metric = \"{metric}\"\nwarn_lines = 20\nmax_lines = 40\nwarn_bytes = \"25KB\"\nmax_bytes = \"60KB\"\n"
+        );
+        ws.write_file(".nyscope.toml", &toml);
+
+        let (c, tbl, err) = run_cli(&ws, &cfg("table"), true).await;
+        assert_eq!(c, ExitCode::SUCCESS, "stderr={err}");
+        assert!(tbl.contains(&format!(
+            "metric = {metric} · warn_lines = 20 · max_lines = 40"
+        )));
+
+        let (c, pln, _) = run_cli(&ws, &cfg("plain"), false).await;
+        assert_eq!(c, ExitCode::SUCCESS);
+        assert!(pln.contains(&format!("threshold_metric\t{metric}\n")));
+
+        let (c, js, _) = run_cli(&ws, &cfg("json"), false).await;
+        assert_eq!(c, ExitCode::SUCCESS);
+        let cfg_json: Value = serde_json::from_str(&js).expect("config json");
+        assert_eq!(cfg_json["schema_version"], 1);
+        assert_eq!(cfg_json["config"]["thresholds"]["threshold_metric"], metric);
+
+        let (c, scan_tbl, _) =
+            run_cli(&ws, &["nyscope", "scan", &root, "--format", "table"], true).await;
+        assert_eq!(c, ExitCode::SUCCESS);
+        assert!(scan_tbl.contains(&format!("limits: 20/40L ({metric}), 25KB/60KB")));
+
+        let (c, chk_tbl, _) = run_cli(&ws, &chk("table"), true).await;
+        assert_eq!(c == ExitCode::SUCCESS, expect_pass);
+        assert!(chk_tbl.contains(&format!("limits: 20/40L ({metric}), 25KB/60KB")));
+        if expect_pass {
+            assert!(chk_tbl.contains("All 1 scanned files are within thresholds."));
+            assert!(!chk_tbl.contains("No matching files found."));
+        }
+
+        let (_, chk_js, _) = run_cli(&ws, &chk("json"), false).await;
+        let chk_json: Value = serde_json::from_str(&chk_js).expect("check json");
+        assert_eq!(chk_json["schema_version"], 1);
+        assert_eq!(chk_json["passed"], expect_pass);
+        assert_eq!(chk_json["thresholds"]["threshold_metric"], metric);
+
+        let (_, chk_ai, _) =
+            run_cli(&ws, &["nyscope", "check", &root, "--strict", "--ai"], false).await;
+        assert!(chk_ai.starts_with("NYSCOPE_CHECK "));
+        assert_eq!(chk_ai.contains("metric=code"), metric == "code");
+    }
+}
