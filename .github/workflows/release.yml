@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 env:
   CARGO_TERM_COLOR: always
@@ -117,3 +118,34 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "NyScope ${GITHUB_REF_NAME}" \
             --generate-notes
+
+  publish-npm:
+    name: Publish @nyverune/nyscope to npm
+    needs: [build, publish-release]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Stage platform & main npm packages
+        run: node npm/scripts/stage-packages.mjs --version "${GITHUB_REF_NAME}" --dist dist --out npm/stage
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "NPM_TOKEN secret is not configured; running dry-run verification only."
+            node npm/scripts/publish-staged.mjs --dir npm/stage --no-provenance --dry-run
+            exit 0
+          fi
+          node npm/scripts/publish-staged.mjs --dir npm/stage --provenance

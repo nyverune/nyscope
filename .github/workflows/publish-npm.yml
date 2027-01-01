@@ -1,0 +1,88 @@
+name: Publish npm (Current or Backfill)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: "Comma-separated release tags in ascending order (e.g. v0.1.3 or v0.1.0,v0.1.1,v0.1.2,v0.1.3)"
+        required: true
+        default: "v0.1.3"
+        type: string
+      dist_tag:
+        description: "npm dist-tag for the final release in the list"
+        required: true
+        default: "latest"
+        type: string
+      dry_run:
+        description: "Run npm publish --dry-run without publishing"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish-npm:
+    name: Stage & Publish @nyverune/nyscope
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Download release archives & publish each tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TAGS_INPUT: ${{ inputs.tags }}
+          FINAL_DIST_TAG: ${{ inputs.dist_tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ "${DRY_RUN}" != "true" ] && [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::NPM_TOKEN secret is required when dry_run=false."
+            exit 1
+          fi
+
+          IFS=',' read -ra RAW_TAGS <<< "${TAGS_INPUT}"
+          TAGS=()
+          for raw in "${RAW_TAGS[@]}"; do
+            trimmed="$(echo "${raw}" | xargs)"
+            [ -n "${trimmed}" ] && TAGS+=("${trimmed}")
+          done
+
+          TOTAL="${#TAGS[@]}"
+          if [ "${TOTAL}" -eq 0 ]; then
+            echo "::error::No tags provided."
+            exit 1
+          fi
+
+          for idx in "${!TAGS[@]}"; do
+            TAG="${TAGS[$idx]}"
+            VER="${TAG#v}"
+            DIST_DIR="npm/dist/${TAG}"
+            STAGE_DIR="npm/stage/${TAG}"
+            mkdir -p "${DIST_DIR}"
+
+            echo "=== Processing ${TAG} ($((idx + 1))/${TOTAL}) ==="
+            if ! gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir "${DIST_DIR}" --pattern "*.tar.gz" --pattern "*.zip"; then
+              echo "::warning::No release archives found for ${TAG}; skipping."
+              continue
+            fi
+
+            node npm/scripts/stage-packages.mjs --version "${VER}" --dist "${DIST_DIR}" --out "${STAGE_DIR}"
+
+            NPM_TAG="legacy"
+            if [ "$((idx + 1))" -eq "${TOTAL}" ]; then
+              NPM_TAG="${FINAL_DIST_TAG}"
+            fi
+
+            if [ "${DRY_RUN}" = "true" ]; then
+              node npm/scripts/publish-staged.mjs --dir "${STAGE_DIR}" --tag "${NPM_TAG}" --no-provenance --dry-run
+            else
+              node npm/scripts/publish-staged.mjs --dir "${STAGE_DIR}" --tag "${NPM_TAG}" --provenance
+            fi
+          done
