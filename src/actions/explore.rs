@@ -163,6 +163,7 @@ pub async fn inspect_file(
             ratio: 0.0,
             effective_thresholds: scan.thresholds,
             matched_override: None,
+            delta_lines: None,
         }
     });
 

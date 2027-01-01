@@ -1,9 +1,8 @@
-//! Glob compilation, per-path override evaluation, threshold scoring, sorting, and aggregation.
+//! Glob compilation, sorting, and directory/language aggregation helpers.
 
-use crate::config::{PathOverride, SortBy, ThresholdConfig};
-use crate::metrics::FileMetrics;
+use crate::config::SortBy;
 use crate::scanner::types::{DirHotspot, FileFinding, LanguageSummary, Severity};
-use globset::{Glob, GlobMatcher, GlobSet, GlobSetBuilder};
+use globset::{Glob, GlobSet, GlobSetBuilder};
 use nyrui::prelude::{AppError, ValidationErrors};
 use std::collections::BTreeMap;
 
@@ -24,106 +23,6 @@ pub(crate) fn build_glob_set(patterns: &[String]) -> Result<GlobSet, AppError> {
     builder
         .build()
         .map_err(|err| AppError::external(format!("failed to compile globs: {err}")))
-}
-
-pub(crate) fn compile_overrides(
-    overrides: &[PathOverride],
-) -> Result<Vec<(GlobMatcher, PathOverride)>, AppError> {
-    let mut compiled = Vec::with_capacity(overrides.len());
-    for ov in overrides {
-        let glob = Glob::new(&ov.glob).map_err(|err| {
-            let mut errs = ValidationErrors::new();
-            errs.add("overrides", format!("invalid glob `{}`: {err}", ov.glob));
-            AppError::validation(errs)
-        })?;
-        compiled.push((glob.compile_matcher(), ov.clone()));
-    }
-    Ok(compiled)
-}
-
-pub(crate) fn resolve_thresholds(
-    rel_path: &str,
-    base: &ThresholdConfig,
-    overrides: &[(GlobMatcher, PathOverride)],
-) -> (ThresholdConfig, Option<String>) {
-    let mut eff = base.clone();
-    let mut matched = None;
-    for (matcher, ov) in overrides {
-        if matcher.is_match(rel_path) {
-            if let Some(v) = ov.warn_lines {
-                eff.warn_lines = v;
-            }
-            if let Some(v) = ov.max_lines {
-                eff.max_lines = v;
-            }
-            if let Some(v) = ov.warn_bytes {
-                eff.warn_bytes = v;
-            }
-            if let Some(v) = ov.max_bytes {
-                eff.max_bytes = v;
-            }
-            matched = Some(ov.glob.clone());
-        }
-    }
-    (eff, matched)
-}
-
-pub(crate) fn evaluate_thresholds(
-    metrics: &FileMetrics,
-    thresholds: &ThresholdConfig,
-) -> (Severity, Vec<String>, f64) {
-    let mut severity = Severity::Ok;
-    let mut exceeded = Vec::new();
-    let mut max_ratio = 0.0_f64;
-
-    if thresholds.max_lines > 0 {
-        let r = metrics.lines as f64 / thresholds.max_lines as f64;
-        if r > max_ratio {
-            max_ratio = r;
-        }
-        if metrics.lines >= thresholds.max_lines {
-            severity = Severity::Critical;
-            exceeded.push(String::from("max_lines"));
-        } else if thresholds.warn_lines > 0 && metrics.lines >= thresholds.warn_lines {
-            severity = severity.max(Severity::Warning);
-            exceeded.push(String::from("warn_lines"));
-        }
-    } else if thresholds.warn_lines > 0 {
-        let r = metrics.lines as f64 / thresholds.warn_lines as f64;
-        if r > max_ratio {
-            max_ratio = r;
-        }
-        if metrics.lines >= thresholds.warn_lines {
-            severity = severity.max(Severity::Warning);
-            exceeded.push(String::from("warn_lines"));
-        }
-    }
-
-    if thresholds.max_bytes > 0 {
-        let r = metrics.bytes as f64 / thresholds.max_bytes as f64;
-        if r > max_ratio {
-            max_ratio = r;
-        }
-        if metrics.bytes >= thresholds.max_bytes {
-            severity = Severity::Critical;
-            exceeded.push(String::from("max_bytes"));
-        } else if thresholds.warn_bytes > 0 && metrics.bytes >= thresholds.warn_bytes {
-            severity = severity.max(Severity::Warning);
-            exceeded.push(String::from("warn_bytes"));
-        }
-    } else if thresholds.warn_bytes > 0 {
-        let r = metrics.bytes as f64 / thresholds.warn_bytes as f64;
-        if r > max_ratio {
-            max_ratio = r;
-        }
-        if metrics.bytes >= thresholds.warn_bytes {
-            severity = severity.max(Severity::Warning);
-            exceeded.push(String::from("warn_bytes"));
-        }
-    }
-
-    let rounded_ratio = (max_ratio * 100.0).round() / 100.0;
-    (severity, exceeded, rounded_ratio)
 }
 
 /// Sorts `findings` deterministically by `sort` and direction (`ascending`).

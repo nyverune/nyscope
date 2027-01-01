@@ -84,6 +84,9 @@ pub struct FileFinding {
     /// Matching override glob label, if an `[[overrides]]` entry applied.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub matched_override: Option<String>,
+    /// Net line delta (`added - removed`) when scoped via `--staged`, `--changed`, or `--changed-ref`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delta_lines: Option<i64>,
 }
 
 /// Aggregated metrics for a directory in the project tree.

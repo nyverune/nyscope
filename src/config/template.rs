@@ -33,6 +33,10 @@ pub fn render_starter_project_toml(project_root: &Path, cfg: &NyScopeConfig) -> 
     out.push_str("# Global defaults live in ~/.config/nyscope/config.toml; this file overrides them per project.\n\n");
 
     out.push_str("[thresholds]\n");
+    out.push_str(&format!(
+        "threshold_metric = \"{}\" # \"lines\" (total) or \"code\" (non-blank, non-comment)\n",
+        cfg.thresholds.threshold_metric.as_str()
+    ));
     out.push_str(&format!("warn_lines = {}\n", cfg.thresholds.warn_lines));
     out.push_str(&format!("max_lines = {}\n", cfg.thresholds.max_lines));
     out.push_str(&format!(
@@ -84,11 +88,17 @@ pub fn render_starter_project_toml(project_root: &Path, cfg: &NyScopeConfig) -> 
     out.push_str("# global = [\"--format\", \"json\"]\n");
     out.push_str("# check = [\"--strict\", \"--changed-ref\", \"origin/main\"]\n\n");
 
-    out.push_str("# Optional per-path threshold overrides (e.g. allow larger test suites):\n");
+    out.push_str("# Optional per-path or per-language overrides.\n");
+    out.push_str("# Note: raising warn_lines/max_lines scales warn_bytes/max_bytes proportionally unless set explicitly (use \"0\" to disable byte checks).\n");
     out.push_str("# [[overrides]]\n");
     out.push_str("# glob = \"**/tests/**\"\n");
     out.push_str("# warn_lines = 600\n");
     out.push_str("# max_lines = 1200\n");
+    out.push_str("#\n");
+    out.push_str("# [[overrides]]\n");
+    out.push_str("# languages = [\"markdown\", \"terraform\"]\n");
+    out.push_str("# threshold_metric = \"code\"\n");
+    out.push_str("# warn_lines = 600\n");
     out
 }
 
@@ -105,6 +115,10 @@ pub fn render_starter_global_toml(cfg: &NyScopeConfig) -> String {
     out.push_str(&format!("theme = \"{}\"\n\n", cfg.appearance.theme));
 
     out.push_str("[thresholds]\n");
+    out.push_str(&format!(
+        "threshold_metric = \"{}\" # \"lines\" (total) or \"code\" (non-blank, non-comment)\n",
+        cfg.thresholds.threshold_metric.as_str()
+    ));
     out.push_str(&format!("warn_lines = {}\n", cfg.thresholds.warn_lines));
     out.push_str(&format!("max_lines = {}\n", cfg.thresholds.max_lines));
     out.push_str(&format!(
@@ -143,7 +157,20 @@ pub fn render_project_config_toml(cfg: &NyScopeConfig) -> String {
         out.push('\n');
         for ov in &cfg.overrides {
             out.push_str("[[overrides]]\n");
-            out.push_str(&format!("glob = \"{}\"\n", ov.glob.replace('"', "\\\"")));
+            if !ov.glob.trim().is_empty() {
+                out.push_str(&format!("glob = \"{}\"\n", ov.glob.replace('"', "\\\"")));
+            }
+            if !ov.languages.is_empty() {
+                let langs: Vec<String> = ov
+                    .languages
+                    .iter()
+                    .map(|l| format!("\"{}\"", l.replace('"', "\\\"")))
+                    .collect();
+                out.push_str(&format!("languages = [{}]\n", langs.join(", ")));
+            }
+            if let Some(m) = ov.threshold_metric {
+                out.push_str(&format!("threshold_metric = \"{}\"\n", m.as_str()));
+            }
             if let Some(w) = ov.warn_lines {
                 out.push_str(&format!("warn_lines = {w}\n"));
             }

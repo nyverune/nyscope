@@ -42,7 +42,15 @@ impl NyScopeConfig {
             }
         }
         for (idx, ov) in self.overrides.iter().enumerate() {
-            if let Err(err) = globset::Glob::new(&ov.glob) {
+            let has_glob = !ov.glob.trim().is_empty();
+            let has_langs = ov.languages.iter().any(|l| !l.trim().is_empty());
+            if !has_glob && !has_langs {
+                errs.add(
+                    "overrides",
+                    format!("override[{idx}] must specify at least `glob` or `languages`"),
+                );
+            }
+            if has_glob && let Err(err) = globset::Glob::new(&ov.glob) {
                 errs.add(
                     "overrides",
                     format!("invalid override[{idx}] glob `{}`: {err}", ov.glob),

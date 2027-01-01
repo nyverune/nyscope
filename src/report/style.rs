@@ -1,6 +1,6 @@
 //! Shared ANSI styling, proportional meter bars, AI compact digests, and findings table helpers.
 
-use crate::config::{format_bytes, format_bytes_compact};
+use crate::config::{ThresholdMetric, format_bytes, format_bytes_compact};
 use crate::scanner::{FileFinding, ScanData, Severity};
 use std::io::{self, Write};
 
@@ -36,10 +36,14 @@ pub fn render_bar(ratio: f64, width: usize) -> String {
 pub fn format_exceeded_delta(f: &FileFinding) -> String {
     let mut parts = Vec::new();
     let eff = &f.effective_thresholds;
-    if eff.max_lines > 0 && f.lines >= eff.max_lines {
-        parts.push(format!("+{}L", f.lines - eff.max_lines));
-    } else if eff.warn_lines > 0 && f.lines >= eff.warn_lines {
-        parts.push(format!("+{}L vs warn", f.lines - eff.warn_lines));
+    let (counted, unit) = match eff.threshold_metric {
+        ThresholdMetric::Lines => (f.lines, "L"),
+        ThresholdMetric::Code => (f.code_lines, "L(code)"),
+    };
+    if eff.max_lines > 0 && counted >= eff.max_lines {
+        parts.push(format!("+{}{unit}", counted - eff.max_lines));
+    } else if eff.warn_lines > 0 && counted >= eff.warn_lines {
+        parts.push(format!("+{}{unit} vs warn", counted - eff.warn_lines));
     }
     if eff.max_bytes > 0 && f.bytes >= eff.max_bytes {
         parts.push(format!(
@@ -82,8 +86,13 @@ pub fn format_ai_scan_digest(
             " strict=false"
         });
     }
+    let metric_tag = if data.thresholds.threshold_metric == ThresholdMetric::Code {
+        " metric=code"
+    } else {
+        ""
+    };
     out.push_str(&format!(
-        " root={} files={} ok={} warn={} crit={} lines={} bytes={} limits={}L/{}L,{}/{}\n",
+        " root={} files={} ok={} warn={} crit={} lines={} bytes={} limits={}L/{}L,{}/{}{}\n",
         data.root,
         s.files_scanned,
         s.files_ok,
@@ -95,10 +104,15 @@ pub fn format_ai_scan_digest(
         data.thresholds.max_lines,
         format_bytes_compact(data.thresholds.warn_bytes),
         format_bytes_compact(data.thresholds.max_bytes),
+        metric_tag,
     ));
 
     for f in &data.files {
         let delta = format_exceeded_delta(f);
+        let counted = match f.effective_thresholds.threshold_metric {
+            ThresholdMetric::Lines => f.lines,
+            ThresholdMetric::Code => f.code_lines,
+        };
         let limit_lines = if f.effective_thresholds.max_lines > 0 {
             f.effective_thresholds.max_lines
         } else {
@@ -109,17 +123,21 @@ pub fn format_ai_scan_digest(
         } else {
             f.effective_thresholds.warn_bytes
         };
+        let git_diff_tag = f
+            .delta_lines
+            .map_or_else(String::new, |d| format!(" diff={:+}L", d));
         out.push_str(&format!(
-            "{} {:.2}x {}L/{}L {}/{} {} {} ({})\n",
+            "{} {:.2}x {}L/{}L {}/{} {} {} ({}){}\n",
             f.severity.short_tag(),
             f.ratio,
-            f.lines,
+            counted,
             limit_lines,
             format_bytes_compact(f.bytes),
             format_bytes_compact(limit_bytes),
             f.language_id,
             f.path,
             delta,
+            git_diff_tag,
         ));
     }
 
@@ -177,16 +195,28 @@ pub(crate) fn write_findings_table(
         .unwrap_or(12)
         .clamp(12, 48);
 
+    let has_deltas = data.files.iter().any(|f| f.delta_lines.is_some());
+    let delta_hdr = if has_deltas { "    DELTA" } else { "" };
+    let rule_w = 6
+        + 2
+        + path_width
+        + 2
+        + 7
+        + (if has_deltas { 9 } else { 0 })
+        + 2
+        + 7
+        + 2
+        + 9
+        + 2
+        + 10
+        + 2
+        + 14;
     writeln!(
         writer,
-        "{ANSI_BOLD}{ANSI_MUTED}{:<6}  {:<path_width$}  {:>7}  {:>7}  {:>9}  {:<10}  {:<14}{ANSI_RESET}",
+        "{ANSI_BOLD}{ANSI_MUTED}{:<6}  {:<path_width$}  {:>7}{delta_hdr}  {:>7}  {:>9}  {:<10}  {:<14}{ANSI_RESET}",
         "STATUS", "PATH", "LINES", "CODE", "SIZE", "LANG", "SIGNAL"
     )?;
-    writeln!(
-        writer,
-        "{ANSI_MUTED}{}{ANSI_RESET}",
-        "─".repeat(6 + 2 + path_width + 2 + 7 + 2 + 7 + 2 + 9 + 2 + 10 + 2 + 14)
-    )?;
+    writeln!(writer, "{ANSI_MUTED}{}{ANSI_RESET}", "─".repeat(rule_w))?;
 
     for f in &data.files {
         let color = severity_ansi(f.severity);
@@ -194,9 +224,20 @@ pub(crate) fn write_findings_table(
         let bar = render_bar(f.ratio, 8);
         let display_path = truncate_left(&f.path, path_width);
         let display_lang = truncate_right(&f.language, 10);
+        let delta_col = if has_deltas {
+            let (dc, dt) = match f.delta_lines {
+                Some(d) if d > 0 => (ANSI_WARN, format!("+{d}L")),
+                Some(d) if d < 0 => (ANSI_OK, format!("{d}L")),
+                Some(_) => (ANSI_MUTED, String::from("0L")),
+                None => (ANSI_MUTED, String::from("-")),
+            };
+            format!("  {dc}{dt:>7}{ANSI_RESET}")
+        } else {
+            String::new()
+        };
         writeln!(
             writer,
-            "{color}{:<6}{ANSI_RESET}  {:<path_width$}  {:>7}  {ANSI_MUTED}{:>7}{ANSI_RESET}  {:>9}  {ANSI_INFO}{:<10}{ANSI_RESET}  {color}{bar} {:>4.2}x{ANSI_RESET}",
+            "{color}{:<6}{ANSI_RESET}  {:<path_width$}  {:>7}{delta_col}  {ANSI_MUTED}{:>7}{ANSI_RESET}  {:>9}  {ANSI_INFO}{:<10}{ANSI_RESET}  {color}{bar} {:>4.2}x{ANSI_RESET}",
             badge,
             display_path,
             f.lines,

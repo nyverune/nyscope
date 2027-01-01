@@ -1,6 +1,7 @@
 //! Configuration schema structs, defaults, and semantic validation for **NyScope**.
 
 use crate::config::cli_flags::CliDefaultsConfig;
+pub use crate::config::enums::{SortBy, ThresholdMetric};
 use crate::config::size::{deserialize_byte_size, deserialize_opt_byte_size};
 use crate::config::theme::{AppearanceConfig, ThemePalette};
 use serde::{Deserialize, Serialize};
@@ -56,6 +57,9 @@ const fn default_true() -> bool {
 /// File-size and line-count thresholds under `[thresholds]`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ThresholdConfig {
+    /// Metric evaluated against `warn_lines` / `max_lines` (`"lines"` or `"code"`).
+    #[serde(default, alias = "metric")]
+    pub threshold_metric: ThresholdMetric,
     /// Soft line-count threshold (`Warning`, `0` disables line warnings).
     #[serde(default = "default_warn_lines")]
     pub warn_lines: usize,
@@ -79,6 +83,7 @@ pub struct ThresholdConfig {
 impl Default for ThresholdConfig {
     fn default() -> Self {
         Self {
+            threshold_metric: ThresholdMetric::Lines,
             warn_lines: DEFAULT_WARN_LINES,
             max_lines: DEFAULT_MAX_LINES,
             warn_bytes: DEFAULT_WARN_BYTES,
@@ -131,63 +136,6 @@ impl Default for FilterConfig {
     }
 }
 
-/// Result sort metric.
-#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SortBy {
-    /// Total line count (default).
-    #[default]
-    Lines,
-    /// Non-blank, non-comment code line count.
-    Code,
-    /// File size in bytes.
-    Bytes,
-    /// Relative path lexicographical order.
-    Path,
-    /// Ratio to configured threshold (`lines / max_lines` or `bytes / max_bytes`).
-    Ratio,
-}
-
-impl SortBy {
-    /// Parses a sort key string (`lines`, `code`, `bytes`, `size`, `path`, `ratio`).
-    pub fn parse(raw: &str) -> Result<Self, String> {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "lines" | "loc" => Ok(Self::Lines),
-            "code" | "sloc" => Ok(Self::Code),
-            "bytes" | "size" => Ok(Self::Bytes),
-            "path" | "name" => Ok(Self::Path),
-            "ratio" | "severity" | "over" => Ok(Self::Ratio),
-            other => Err(format!(
-                "invalid sort key `{other}` (use lines, code, bytes, path, or ratio)"
-            )),
-        }
-    }
-
-    /// Returns the next sort key in cycle order (used by TUI `s` shortcut).
-    #[must_use]
-    pub const fn next(self) -> Self {
-        match self {
-            Self::Lines => Self::Code,
-            Self::Code => Self::Bytes,
-            Self::Bytes => Self::Ratio,
-            Self::Ratio => Self::Path,
-            Self::Path => Self::Lines,
-        }
-    }
-
-    /// Human-readable label.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Lines => "Lines",
-            Self::Code => "Code",
-            Self::Bytes => "Size",
-            Self::Path => "Path",
-            Self::Ratio => "Ratio",
-        }
-    }
-}
-
 /// Default output presentation preferences under `[output]`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OutputConfig {
@@ -202,11 +150,18 @@ pub struct OutputConfig {
     pub only_exceeded: bool,
 }
 
-/// Per-glob threshold override entry (`[[overrides]]` in `.nyscope.toml`).
+/// Per-path or per-language threshold override entry (`[[overrides]]` in `.nyscope.toml`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PathOverride {
-    /// Glob pattern matched against repository-relative paths (e.g. `"**/tests/**"`).
+    /// Optional glob pattern matched against repository-relative paths (e.g. `"**/tests/**"`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub glob: String,
+    /// Optional language filter list (e.g. `["markdown", "terraform", "vue"]`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub languages: Vec<String>,
+    /// Optional line-count metric override (`"lines"` or `"code"`).
+    #[serde(default, skip_serializing_if = "Option::is_none", alias = "metric")]
+    pub threshold_metric: Option<ThresholdMetric>,
     /// Optional line warning override.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub warn_lines: Option<usize>,

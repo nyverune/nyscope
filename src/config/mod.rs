@@ -8,6 +8,7 @@
 //! 5. Per-command CLI flags
 
 pub mod cli_flags;
+pub mod enums;
 pub mod flag_inject;
 pub mod size;
 pub mod store;
@@ -27,4 +28,5 @@ pub use theme::{AppearanceConfig, ThemePalette};
 pub use types::{
     DEFAULT_EXCLUDES, DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, DEFAULT_WARN_BYTES, DEFAULT_WARN_LINES,
     FilterConfig, NyScopeConfig, OutputConfig, PathOverride, SortBy, ThresholdConfig,
+    ThresholdMetric,
 };

@@ -3,6 +3,7 @@
 
 pub mod eval;
 pub mod git;
+pub mod thresholds;
 pub mod types;
 
 pub use eval::sort_findings;
@@ -13,14 +14,11 @@ pub use types::{
 use crate::config::DEFAULT_EXCLUDES;
 use crate::lang::{detect_language, language_matches_filter};
 use crate::metrics::measure_file;
-use crate::scanner::eval::{
-    build_directory_hotspots, build_glob_set, build_language_summaries, compile_overrides,
-    evaluate_thresholds, resolve_thresholds,
-};
-use crate::scanner::git::{collect_git_changed_files, collect_git_staged_files};
+use crate::scanner::eval::{build_directory_hotspots, build_glob_set, build_language_summaries};
+use crate::scanner::git::{GitFileDeltas, collect_git_changed_files, collect_git_staged_files};
+use crate::scanner::thresholds::{compile_overrides, evaluate_thresholds, resolve_thresholds};
 use ignore::WalkBuilder;
 use nyrui::prelude::AppError;
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// Filesystem analyzer service registered in [`nyrui::prelude::AppContext`].
@@ -64,7 +62,7 @@ impl AnalyzerService {
 
         let compiled_overrides = compile_overrides(&req.config.overrides)?;
 
-        let changed_filter: Option<HashSet<PathBuf>> = if req.staged_only {
+        let changed_filter: Option<GitFileDeltas> = if req.staged_only {
             Some(collect_git_staged_files(&canonical_root)?)
         } else {
             match req.changed_ref.as_deref() {
@@ -113,12 +111,15 @@ impl AnalyzerService {
                 continue;
             }
 
-            if let Some(changed) = &changed_filter {
+            let git_delta = if let Some(changed) = &changed_filter {
                 let canon = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-                if !changed.contains(&canon) {
+                let Some(entry_delta) = changed.get(&canon) else {
                     continue;
-                }
-            }
+                };
+                Some(*entry_delta)
+            } else {
+                None
+            };
 
             let rel_path = compute_rel_path(path, &canonical_root);
 
@@ -157,8 +158,9 @@ impl AnalyzerService {
             };
 
             let (effective, matched_override) =
-                resolve_thresholds(&rel_path, &req.config.thresholds, &compiled_overrides);
+                resolve_thresholds(&rel_path, lang, &req.config.thresholds, &compiled_overrides);
             let (severity, exceeded, ratio) = evaluate_thresholds(&measured, &effective);
+            let delta_lines = git_delta.map(|d| d.unwrap_or(measured.lines as i64));
 
             summary.files_scanned += 1;
             match severity {
@@ -188,6 +190,7 @@ impl AnalyzerService {
                 ratio,
                 effective_thresholds: effective,
                 matched_override,
+                delta_lines,
             });
         }
 

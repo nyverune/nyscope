@@ -15,7 +15,7 @@ pub use scan::{
     CheckProject, CheckProjectInput, ScanProject, ScanProjectInput, TopFiles, TopFilesInput,
 };
 
-use crate::config::{ConfigStore, NyScopeConfig, SortBy, parse_byte_size};
+use crate::config::{ConfigStore, NyScopeConfig, SortBy, ThresholdMetric, parse_byte_size};
 use crate::scanner::{AnalyzerService, ScanData, ScanRequest};
 use nyrui::prelude::{AppContext, AppError, LoadedConfig, ValidationErrors};
 use std::path::{Path, PathBuf};
@@ -58,6 +58,7 @@ impl CheckGateStatus {
 
 #[derive(Default)]
 pub(crate) struct ScanOverrides {
+    pub metric: Option<String>,
     pub warn_lines: Option<usize>,
     pub max_lines: Option<usize>,
     pub warn_bytes: Option<String>,
@@ -116,6 +117,12 @@ pub(crate) fn build_scan_request(
 ) -> Result<ScanRequest, AppError> {
     let mut errs = ValidationErrors::new();
 
+    if let Some(ref raw_metric) = ov.metric {
+        match ThresholdMetric::parse(raw_metric) {
+            Ok(m) => cfg.thresholds.threshold_metric = m,
+            Err(e) => errs.add("metric", e),
+        }
+    }
     if let Some(w) = ov.warn_lines {
         cfg.thresholds.warn_lines = w;
     }

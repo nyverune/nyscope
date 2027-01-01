@@ -18,6 +18,9 @@ pub async fn scan_project(
     /// Explicit TOML config file layered on top of global & project configs.
     #[arg(long, value_name = "FILE")]
     config: Option<String>,
+    /// Threshold line metric: `lines` (total, default) or `code` (non-blank, non-comment).
+    #[arg(long)]
+    metric: Option<String>,
     /// Soft line-count warning threshold (default 300).
     #[arg(long)]
     warn_lines: Option<usize>,
@@ -82,6 +85,7 @@ pub async fn scan_project(
         root,
         loaded.value,
         ScanOverrides {
+            metric,
             warn_lines,
             max_lines,
             warn_bytes,
@@ -117,6 +121,9 @@ pub async fn check_project(
     /// Explicit TOML config file layered on top of global & project configs.
     #[arg(long, value_name = "FILE")]
     config: Option<String>,
+    /// Threshold line metric: `lines` (total, default) or `code` (non-blank, non-comment).
+    #[arg(long)]
+    metric: Option<String>,
     /// Soft line-count warning threshold.
     #[arg(long)]
     warn_lines: Option<usize>,
@@ -166,6 +173,7 @@ pub async fn check_project(
         root,
         loaded.value,
         ScanOverrides {
+            metric,
             warn_lines,
             max_lines,
             warn_bytes,
