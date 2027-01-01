@@ -1,0 +1,62 @@
+{
+  "name": "@nyverune/nyscope",
+  "version": "0.1.3",
+  "description": "Lightweight, configurable source code analyzer with Nyverune TUI & AI/CI-friendly CLI (prebuilt Rust binaries + TypeScript API).",
+  "license": "MIT",
+  "author": "Nyverune <nyverune@proton.me>",
+  "homepage": "https://github.com/nyverune/nyscope#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nyverune/nyscope.git",
+    "directory": "npm/nyscope"
+  },
+  "bugs": {
+    "url": "https://github.com/nyverune/nyscope/issues"
+  },
+  "keywords": [
+    "nyscope",
+    "nyverune",
+    "code-analysis",
+    "loc",
+    "file-size",
+    "lint",
+    "ci",
+    "ai",
+    "tui",
+    "cli",
+    "typescript"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "bin": {
+    "nyscope": "./bin/nyscope.mjs"
+  },
+  "main": "./src/index.cjs",
+  "module": "./src/index.mjs",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.mjs",
+      "require": "./src/index.cjs"
+    }
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "optionalDependencies": {
+    "@nyverune/nyscope-linux-x64": "0.1.3",
+    "@nyverune/nyscope-linux-arm64": "0.1.3",
+    "@nyverune/nyscope-darwin-arm64": "0.1.3",
+    "@nyverune/nyscope-darwin-x64": "0.1.3",
+    "@nyverune/nyscope-win32-x64": "0.1.3"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
