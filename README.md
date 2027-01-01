@@ -1,15 +1,30 @@
-# NyScope
+<h1 align="center">NyScope</h1>
 
-**Lightweight, configurable source code analyzer** built in Rust with [`nyrui`](https://crates.io/crates/nyrui).
+<p align="center">
+  <strong>Lightweight, configurable source code analyzer with an interactive Nyverune TUI and AI/CI-friendly CLI</strong><br/>
+  Built in Rust with <a href="https://crates.io/crates/nyrui"><code>nyrui</code></a>.
+</p>
+
+<p align="center">
+  <a href="https://github.com/nyverune/nyscope/actions/workflows/ci.yml"><img src="https://github.com/nyverune/nyscope/actions/workflows/ci.yml/badge.svg" alt="CI Status" height="28" /></a>
+  <a href="https://crates.io/crates/nyscope"><img src="https://img.shields.io/crates/v/nyscope?style=for-the-badge&color=A855F7&labelColor=181224" alt="crates.io" height="28" /></a>
+  <a href="https://github.com/nyverune/nyrui"><img src="https://raw.githubusercontent.com/nyverune/nyrui/main/assets/badges/built-with-nyrui.svg" alt="Built with Nyrui" height="28" /></a>
+  <a href="https://github.com/nyverune/brand"><img src="https://raw.githubusercontent.com/nyverune/brand/main/assets/badges/ecosystem-nyverune.svg" alt="Ecosystem: Nyverune" height="28" /></a>
+  <a href="Cargo.toml"><img src="https://raw.githubusercontent.com/nyverune/nyrui/main/assets/badges/rust-1.85.svg" alt="Rust 1.85+ Edition 2024" height="28" /></a>
+  <a href="Cargo.toml"><img src="https://raw.githubusercontent.com/nyverune/nyrui/main/assets/badges/unsafe-forbid.svg" alt="unsafe: forbid" height="28" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-A855F7?style=for-the-badge" alt="MIT License" height="28" /></a>
+</p>
+
+---
 
 > *File size is a signal, not a verdict.* NyScope surfaces oversized files, directory hotspots, and top-level structural outlines early—designed to look sharp for developers in an interactive Nyverune TUI and stay fast, deterministic, and token-efficient for AI coding agents and CI pipelines.
 
 ---
 
-## Features
+## Highlights
 
 - **Dual-Interface (TUI + CLI):** Run bare `nyscope` in a terminal to open the interactive Nyverune TUI (`1 Files`, `2 Hotspots`, `3 Languages`, `4 Config`). Pipe it (`nyscope | ...`) or call subcommands (`scan`, `check`, `top`, `tree`, `stats`, `inspect`, `init`, `config`) for instant headless output.
-- **File Size & Line Metrics:** Streaming measurement of total lines, code/comment/blank lines, bytes, longest line, indentation depth, and top-level structural outline sections—with automatic NUL-byte binary skipping.
+- **Streaming File Metrics & Structural Outlines:** Measures total lines, code/comment/blank lines, bytes, longest line, indentation depth, and top-level structural sections—with automatic NUL-byte binary skipping.
 - **Layered TOML Configuration (Global + Project):** Powered by `nyrui::ConfigLoader`, automatically merging:
   1. Built-in defaults (`warn_lines = 300`, `max_lines = 600`, `warn_bytes = 25KB`, `max_bytes = 60KB`)
   2. Global user config (`~/.config/nyscope/config.toml`)
@@ -17,9 +32,40 @@
   4. Explicit `--config <FILE>` or `$NYSCOPE_CONFIG`
   5. Per-command CLI flags
 - **Per-Path Overrides (`[[overrides]]`):** Relax or tighten thresholds for tests, migrations, or generated modules using glob patterns.
-- **Git-Aware Scoping (`--changed` / `--changed-ref`):** Analyze only files modified in your working tree or relative to `main`.
+- **Git-Aware Scoping (`--changed` / `--staged` / `--changed-ref`):** Analyze only files modified in your working tree, staged for commit, or relative to `main`.
 - **AI-Friendly `--ai` Digest & Stable JSON (`schema_version = 1`):** Ultra-compact token-efficient digests for LLM agents (`nyscope check --ai`, `nyscope inspect <file> --ai`, or press `y` in the TUI to copy the AI digest straight to your clipboard).
 - **Predictable CI Gates:** `nyscope check` writes full output (`table`, `plain`, `json`, or `--ai`) to `stdout` and exits `0` when clean or `1` when thresholds are violated (`--strict` also fails on warnings).
+- **First-Class Neovim Integration:** Deeply integrated into [**`nyverune/nyvim`**](https://github.com/nyverune/nyvim) with live Lualine line budgets, soft diagnostics on save, Telescope violation pickers, structural outline jumps, zero-nesting `$VISUAL` file opening, and direct `--ai` piping into Antigravity CLI (`agy`).
+
+---
+
+## Installation
+
+### From crates.io
+
+```bash
+cargo install nyscope
+```
+
+### Prebuilt Binaries
+
+Install the precompiled binary with [`cargo-binstall`](https://github.com/cargo-bins/cargo-binstall):
+
+```bash
+cargo binstall nyscope
+```
+
+Or download an archive directly from [GitHub Releases](https://github.com/nyverune/nyscope/releases) (`x86_64`/`aarch64` Linux, Intel/Apple Silicon macOS, and `x86_64` Windows) and verify its SHA-256 checksum against `checksums.txt`.
+
+### From Source
+
+Requires Rust **1.85+** (Edition 2024):
+
+```bash
+git clone https://github.com/nyverune/nyscope.git
+cd nyscope
+cargo install --path .
+```
 
 ---
 
@@ -54,7 +100,7 @@ nyscope config --validate
 
 ---
 
-## Layered Configuration Example (`.nyscope.toml`)
+## Layered Configuration (`.nyscope.toml`)
 
 ```toml
 [thresholds]
@@ -104,7 +150,7 @@ Global defaults can be placed in `~/.config/nyscope/config.toml` (including `[ap
 ## Interactive TUI Shortcuts
 
 | Key | Action |
-|---|---|
+| :--- | :--- |
 | `1`–`4` / `Tab` | Switch views (`Files`, `Hotspots`, `Languages`, `Config`) |
 | `↑` / `↓` / `j` / `k` | Navigate files and update the live File Inspector |
 | `/` | Live filter (`substring`, `.rs`, `lang:rust`, `>400`, `sev:crit`) |
@@ -131,6 +177,29 @@ nyscope check --staged --strict
 
 ---
 
+## Development & Verification
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-targets --all-features
+```
+
+---
+
+## Nyverune Ecosystem
+
+| Repository | Role |
+| :--- | :--- |
+| [**`nyverune/brand`**](https://github.com/nyverune/brand) | Official visual identity, 14 TrueColor/ANSI tokens & UI guidelines |
+| [**`nyverune/nyrui`**](https://github.com/nyverune/nyrui) | Declarative Rust TUI & dual-interface CLI framework |
+| [**`nyverune/nysh`**](https://github.com/nyverune/nysh) | SSH identity & Git repository manager built with Nyrui |
+| [**`nyverune/nyvim`**](https://github.com/nyverune/nyvim) | AI-native Neovim distribution integrating `agy`, `nyscope`, `nysh`, and LazyGit |
+| [**`nyverune/dotfiles`**](https://github.com/nyverune/dotfiles) | Arch Linux + Hyprland + Quickshell Wayland desktop environment |
+| [**`nyverune/nyverune-corne`**](https://github.com/nyverune/nyverune-corne) | Custom 42-key Corne (crkbd) QMK firmware, combos, OLED & SVG diagrams |
+
+---
+
 ## License
 
-MIT © Nyverune
+MIT © Nyverune. See [`LICENSE`](LICENSE) for details.
