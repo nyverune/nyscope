@@ -36,6 +36,7 @@ impl TempWorkspace {
         path
     }
 
+    #[allow(dead_code)]
     pub fn write_bytes(&self, rel: &str, bytes: &[u8]) -> PathBuf {
         let path = self.root.join(rel);
         if let Some(parent) = path.parent() {
@@ -61,6 +62,7 @@ impl Drop for TempWorkspace {
     }
 }
 
+#[allow(dead_code)]
 pub fn generate_rust_file(code_lines: usize, comment_lines: usize, blank_lines: usize) -> String {
     let mut out = String::new();
     for i in 0..comment_lines {
@@ -77,6 +79,7 @@ pub fn generate_rust_file(code_lines: usize, comment_lines: usize, blank_lines: 
     out
 }
 
+#[allow(dead_code)]
 pub fn build_sample_project(tag: &str) -> TempWorkspace {
     let ws = TempWorkspace::new(tag);
     ws.write_file(
