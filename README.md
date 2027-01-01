@@ -31,8 +31,9 @@
   3. Project-local config (`.nyscope.toml` or `nyscope.toml` in cwd or any ancestor)
   4. Explicit `--config <FILE>` or `$NYSCOPE_CONFIG`
   5. Per-command CLI flags
-- **Per-Path Overrides (`[[overrides]]`):** Relax or tighten thresholds for tests, migrations, or generated modules using glob patterns.
-- **Git-Aware Scoping (`--changed` / `--staged` / `--changed-ref`):** Analyze only files modified in your working tree, staged for commit, or relative to `main`.
+- **Code-Line Thresholds (`--metric code`):** Evaluate `warn_lines`/`max_lines` against total `lines` or non-blank, non-comment `code_lines` globally or per override.
+- **Per-Path & Per-Language Overrides (`[[overrides]]`):** Relax or tighten thresholds by glob pattern and/or `languages = ["markdown", "terraform", "vue"]`—with automatic proportional `warn_bytes`/`max_bytes` scaling when raising line limits.
+- **Git-Aware Scoping & Diff Deltas (`--changed` / `--staged` / `--changed-ref`):** Analyze only modified or staged files and see exact net line deltas (`+45L`) directly in tables, `--ai` digests, and JSON.
 - **AI-Friendly `--ai` Digest & Stable JSON (`schema_version = 1`):** Ultra-compact token-efficient digests for LLM agents (`nyscope check --ai`, `nyscope inspect <file> --ai`, or press `y` in the TUI to copy the AI digest straight to your clipboard).
 - **Predictable CI Gates:** `nyscope check` writes full output (`table`, `plain`, `json`, or `--ai`) to `stdout` and exits `0` when clean or `1` when thresholds are violated (`--strict` also fails on warnings).
 - **First-Class Neovim Integration:** Deeply integrated into [**`nyverune/nyvim`**](https://github.com/nyverune/nyvim) with live Lualine line budgets, soft diagnostics on save, Telescope violation pickers, structural outline jumps, zero-nesting `$VISUAL` file opening, and direct `--ai` piping into Antigravity CLI (`agy`).
@@ -57,6 +58,18 @@ import { check, inspect, aiDigest } from "@nyverune/nyscope";
 const gate = await check({ strict: true, changed: true });
 const file = await inspect("src/index.ts");
 const digest = await aiDigest("check", { changed: true });
+```
+
+### GitHub Actions (Official Action)
+
+Run NyScope in CI without installing Rust or Cargo:
+
+```yaml
+- uses: nyverune/nyscope@v0.2.0
+  with:
+    strict: true
+    metric: code
+    changed-ref: origin/main
 ```
 
 ### From crates.io
@@ -122,6 +135,7 @@ nyscope config --validate
 
 ```toml
 [thresholds]
+threshold_metric = "lines" # or "code" (non-blank, non-comment code lines)
 warn_lines = 300
 max_lines = 600
 warn_bytes = "25KB"
@@ -138,10 +152,18 @@ sort = "lines"
 ascending = false
 only_exceeded = false
 
+# Raising warn_lines/max_lines automatically scales warn_bytes/max_bytes proportionally
+# unless set explicitly (use "0" to disable byte thresholds).
 [[overrides]]
 glob = "**/tests/**"
 warn_lines = 600
 max_lines = 1200
+
+[[overrides]]
+languages = ["markdown", "terraform", "vue"]
+threshold_metric = "code"
+warn_lines = 500
+max_lines = 1000
 
 # Automatic CLI flags per subcommand (great for repos without package.json/Makefile)
 [cli]

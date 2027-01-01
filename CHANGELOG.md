@@ -2,6 +2,16 @@
 
 All notable changes to **NyScope** will be documented in this file.
 
+## [0.2.0] - 2026-12-31
+
+### Added
+- **Code-line threshold metric (`threshold_metric = "code"`):** Evaluate `warn_lines` and `max_lines` against non-blank, non-comment `code_lines` via `[thresholds]`, per-`[[overrides]]`, or `--metric code`, preventing penalties on well-documented Python, Vue SFC, and TypeScript files.
+- **Language-aware `[[overrides]]` (`languages = [...]`) & expanded language detection:** Target overrides directly by language (e.g. `languages = ["markdown", "terraform", "vue"]`) with optional `glob`, plus dedicated detection for `.vue`, `.svelte`, `.astro`, `.tf`/`.tfvars` (Terraform), and `Dockerfile.*` variants.
+- **Proportional byte-threshold scaling in `[[overrides]]`:** Raising `warn_lines`/`max_lines` in an override automatically scales `warn_bytes`/`max_bytes` proportionally unless byte limits are explicitly overridden (or set to `"0"` to disable byte checks).
+- **Git diff line deltas (`--staged`, `--changed`, `--changed-ref`):** Computes net line deltas (`added - removed`) via `git diff --numstat`, displayed in a `DELTA` column (`+45L` / `-12L`), `--ai` digests (`diff=+45L`), and optional `delta_lines` JSON field.
+- **Official GitHub Action (`action.yml`):** Drop-in composite action (`nyverune/nyscope@v0`) that downloads and SHA-256-verifies the prebuilt binary without requiring a Rust toolchain, posting results to `$GITHUB_STEP_SUMMARY`.
+- **Official npm & TypeScript package (`@nyverune/nyscope`):** Prebuilt native binaries via platform `optionalDependencies` plus typed ESM/CJS programmatic API (`schema_version = 1`).
+
 ## [0.1.3] - 2026-12-31
 
 ### Added
