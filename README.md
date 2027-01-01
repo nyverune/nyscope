@@ -41,6 +41,24 @@
 
 ## Installation
 
+### From npm (Node.js / TypeScript)
+
+```bash
+# Run on demand (prebuilt native binaries via optionalDependencies, zero postinstall scripts)
+npx @nyverune/nyscope check
+
+# Or add as a devDependency
+pnpm add -D @nyverune/nyscope
+```
+
+```ts
+import { check, inspect, aiDigest } from "@nyverune/nyscope";
+
+const gate = await check({ strict: true, changed: true });
+const file = await inspect("src/index.ts");
+const digest = await aiDigest("check", { changed: true });
+```
+
 ### From crates.io
 
 ```bash
