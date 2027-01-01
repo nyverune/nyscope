@@ -72,6 +72,13 @@ pub fn detect_language(path: &Path) -> LanguageSpec {
                     comments: CommentSyntax::HASH,
                 };
             }
+            name if name.starts_with("dockerfile.") || name.ends_with(".dockerfile") => {
+                return LanguageSpec {
+                    name: "Dockerfile",
+                    id: "dockerfile",
+                    comments: CommentSyntax::HASH,
+                };
+            }
             "makefile" | "gnumakefile" => {
                 return LanguageSpec {
                     name: "Makefile",
@@ -211,9 +218,19 @@ pub fn detect_language(path: &Path) -> LanguageSpec {
             id: "qml",
             comments: CommentSyntax::C_LIKE,
         },
-        "vue" | "svelte" | "astro" => LanguageSpec {
-            name: "Component",
-            id: "component",
+        "vue" => LanguageSpec {
+            name: "Vue",
+            id: "vue",
+            comments: CommentSyntax::HTML,
+        },
+        "svelte" => LanguageSpec {
+            name: "Svelte",
+            id: "svelte",
+            comments: CommentSyntax::HTML,
+        },
+        "astro" => LanguageSpec {
+            name: "Astro",
+            id: "astro",
             comments: CommentSyntax::HTML,
         },
         "html" | "htm" | "xml" | "svg" => LanguageSpec {
@@ -307,7 +324,12 @@ pub fn detect_language(path: &Path) -> LanguageSpec {
             id: "graphql",
             comments: CommentSyntax::HASH,
         },
-        "tf" | "tfvars" | "hcl" => LanguageSpec {
+        "tf" | "tfvars" => LanguageSpec {
+            name: "Terraform",
+            id: "terraform",
+            comments: CommentSyntax::HASH,
+        },
+        "hcl" => LanguageSpec {
             name: "HCL",
             id: "hcl",
             comments: CommentSyntax::HASH,
@@ -344,9 +366,13 @@ pub fn language_matches_filter(spec: LanguageSpec, filter: &str) -> bool {
         "py" => spec.id == "python",
         "c++" | "cxx" => spec.id == "cpp",
         "c#" | "cs" => spec.id == "csharp",
-        "sh" | "bash" | "zsh" => spec.id == "shell",
+        "sh" | "bash" | "zsh" | "fish" => spec.id == "shell",
         "yml" => spec.id == "yaml",
-        "md" => spec.id == "markdown",
+        "md" | "mdx" => spec.id == "markdown",
+        "tf" | "tfvars" | "terraform" => matches!(spec.id, "terraform" | "hcl"),
+        "hcl" => matches!(spec.id, "hcl" | "terraform"),
+        "docker" | "containerfile" => spec.id == "dockerfile",
+        "component" => matches!(spec.id, "vue" | "svelte" | "astro"),
         _ => false,
     }
 }
